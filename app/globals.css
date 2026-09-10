@@ -118,15 +118,9 @@
 }
 
 /* On mobile, focusing an editable field means the soft keyboard is almost
-   always open. Hide the fixed bottom dock and drop the TradeForm save bar to
-   the keyboard edge so the two no longer overlap. Unlayered so it wins over
-   the Tailwind utilities on .save-bar. */
+   always open. Hide the fixed bottom dock so it can't overlap the form. */
 @media (max-width: 639.98px) {
   body:has(input:focus, textarea:focus, select:focus) nav[aria-label="Primary"] {
     display: none;
-  }
-
-  body:has(input:focus, textarea:focus, select:focus) .save-bar {
-    bottom: env(safe-area-inset-bottom);
   }
 }

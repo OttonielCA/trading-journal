@@ -500,8 +500,8 @@ export default function TradeForm({ recentSymbols }: TradeFormProps) {
         </div>
       )}
 
-      {/* ── Sticky save bar on mobile, static row on desktop ── */}
-      <div className="save-bar sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-5 -mb-5 mt-5 border-t border-white/20 bg-black px-5 pb-4 pt-3 sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-2">
+      {/* ── Save row (scrolls with the form) ── */}
+      <div className="-mx-5 -mb-5 mt-5 border-t border-white/20 bg-black px-5 pb-4 pt-3 sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-2">
         <div className="flex gap-2.5 sm:gap-3">
           <button
             type="submit"
