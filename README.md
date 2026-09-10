@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Trading Journal
+
+Minimal friction trade logging built with Next.js.
+
+## Features
+
+- **Instant capture**: Homepage = trade entry form
+- **Smart defaults**: Autofill from recent trades, optional fields collapsed by default
+- **Supabase (Postgres) + auth**: Persistent cloud storage behind a login
+- **Real-time stats**: Win rate, P&L, avg win/loss
+- **Premium dark UI**: Pure black base, liquid-glass components, Inter typography
+
+## Tech Stack
+
+- Next.js 16 (App Router)
+- TypeScript
+- Tailwind CSS
+- Supabase (Postgres via `postgres`, Auth via `@supabase/ssr`)
+- Server Actions
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Trades live in Supabase (Postgres). See [SUPABASE_SETUP.md](SUPABASE_SETUP.md)
+for the full setup + migration guide.
 
-## Learn More
+## Minimal Required Fields
 
-To learn more about Next.js, take a look at the following resources:
+Log a trade with just 4 fields:
+1. Symbol (ticker)
+2. Direction (Long/Short)
+3. Entry price
+4. Exit price (optional for open positions)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Position size, tags, and notes are optional — add them when you want detail.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Friction Reduction
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Quick entry mode**: Only essential fields visible by default
+- **Autofill symbols**: Recent symbols appear in autocomplete
+- **Calculated P&L**: Automatic when position size + exit price provided
+- **One-click direction**: Toggle Long/Short buttons
+- **Mobile responsive**: Works on desktop and phone

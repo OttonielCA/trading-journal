@@ -1,0 +1,84 @@
+# Supabase Migration — Setup Instructions
+
+The app now stores trades in Supabase (Postgres) and is protected by Supabase
+email + password login. Follow these steps in order.
+
+## 1. Create the Supabase project
+
+1. Go to https://supabase.com → **New project** (free tier is fine).
+2. Pick a name (e.g. `trading-journal`), any region close to you, and set a
+   **database password** (save it — you'll need it in step 3).
+
+## 2. Create the table
+
+1. In the Supabase dashboard open **SQL Editor** → **New query**.
+2. Copy the full contents of `scripts/supabase-schema.sql` into the editor and
+   click **Run**.
+3. Verify: **Table Editor** → `trades` table exists with no rows.
+
+## 3. Create your login user
+
+1. **Authentication → Users → Add user → Create new user**.
+2. Enter your email + password and enable **Auto Confirm User**.
+3. (Optional) Under **Authentication → Sign In / Providers → Email**, you can
+   disable "Confirm email" — this app only uses direct password sign-in.
+
+## 4. Fill in `.env.local`
+
+Copy `.env.example` to `.env.local`, then fill in three values:
+
+- **POSTGRES_URL** — in the dashboard click **Connect** (top bar) →
+  **Connection string → Transaction pooler** (port `6543`). Use that URI and
+  replace `[YOUR-PASSWORD]` with the database password from step 1.
+- **NEXT_PUBLIC_SUPABASE_URL** — **Project Settings → API → Project URL**.
+- **NEXT_PUBLIC_SUPABASE_ANON_KEY** — **Project Settings → API → anon public**.
+
+## 5. Import your existing trades
+
+```bash
+npm run migrate:supabase
+```
+
+This reads the local `trades.db` and inserts every row into Supabase
+(re-running is safe — rows with the same id are skipped). Keep `trades.db`
+around as a backup until you've confirmed everything looks right in the
+**Table Editor**.
+
+## 6. Verify locally
+
+```bash
+npm run dev
+```
+
+- Visiting the app now redirects to `/login`.
+- Sign in with the user from step 3.
+- Check your imported trades appear and adding/editing/closing a trade works.
+
+## 7. Deploy to Vercel
+
+1. Push this branch/repo to GitHub.
+2. On https://vercel.com → **Add New Project** → import the repo (framework
+   auto-detects Next.js).
+3. Under **Environment Variables**, add the same three values from step 4
+   (`POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+   for **Production, Preview, and Development**.
+4. **Deploy**.
+
+## 8. Use it on your phone
+
+1. Open the Vercel URL in the phone browser and sign in once.
+2. **Add to Home Screen** (iOS: Share → Add to Home Screen; Android:
+   menu → Install app) — it runs as a standalone app via the PWA manifest.
+3. Data lives in Supabase, so phone and desktop see the same journal, and
+   nothing is lost between sessions or deploys.
+
+## Notes
+
+- **Auth**: every route (including `/api/price` and Server Actions) is gated by
+  `proxy.ts`; unauthenticated requests redirect to `/login`. Server Actions
+  also re-check the session via `requireUser()`.
+- **RLS**: the `trades` table has Row Level Security enabled with no policies —
+  the public REST API can't touch it. The app connects with the postgres role
+  via the pooler connection string.
+- **Password reset**: manage your login user in Supabase
+  (**Authentication → Users**).
