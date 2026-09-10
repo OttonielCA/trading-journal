@@ -44,6 +44,7 @@ export interface TradeMetricsInput {
   lot_size?: number | null;
   stop_loss_price?: number | null;
   take_profit_price?: number | null;
+  risk_percent?: number | null;
 }
 
 export interface TradeMetrics {
@@ -81,9 +82,16 @@ export function computeMetrics(
     risk_amount = Math.abs(sl_distance * t.lot_size * size);
   }
 
+  // R is expressed in a fixed 1%-of-account risk unit rather than always
+  // normalising the trade's own stop to -1R. A trade that risks `risk_percent`
+  // percent and loses its full stop therefore reads -risk_percent R (e.g. a
+  // 0.5%-risk stop-out is -0.50R). Defaults to 1 (classic R) when risk percent
+  // is absent.
+  const r_unit =
+    t.risk_percent != null && t.risk_percent > 0 ? t.risk_percent : 1;
   const r_multiple =
     pnl != null && risk_amount != null && risk_amount > 0
-      ? pnl / risk_amount
+      ? (pnl / risk_amount) * r_unit
       : null;
 
   return { pnl, pips, risk_reward_ratio, risk_amount, r_multiple };

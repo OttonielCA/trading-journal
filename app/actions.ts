@@ -41,6 +41,7 @@ function buildTrade(formData: FormData): BuiltTrade | { error: string } {
   }
 
   const exitPrice = optionalNumber(formData, "exit_price");
+  const riskPercent = optionalNumber(formData, "risk_percent");
   const normalized = normalizeSymbol(symbol);
 
   const metrics = computeMetrics({
@@ -51,6 +52,7 @@ function buildTrade(formData: FormData): BuiltTrade | { error: string } {
     lot_size: optionalNumber(formData, "lot_size"),
     stop_loss_price: optionalNumber(formData, "stop_loss_price"),
     take_profit_price: optionalNumber(formData, "take_profit_price"),
+    risk_percent: riskPercent,
   });
 
   const session = (formData.get("session") as string) || null;
@@ -64,7 +66,7 @@ function buildTrade(formData: FormData): BuiltTrade | { error: string } {
     lot_size: optionalNumber(formData, "lot_size"),
     stop_loss_price: optionalNumber(formData, "stop_loss_price"),
     take_profit_price: optionalNumber(formData, "take_profit_price"),
-    risk_percent: optionalNumber(formData, "risk_percent"),
+    risk_percent: riskPercent,
     risk_amount: metrics.risk_amount,
     risk_reward_ratio: metrics.risk_reward_ratio,
     timeframe: (formData.get("timeframe") as string) || null,
@@ -133,6 +135,7 @@ export async function closeTrade(id: number, exitPrice: number) {
     exit_price: exitPrice,
     lot_size: trade.lot_size,
     stop_loss_price: trade.stop_loss_price,
+    risk_percent: trade.risk_percent,
   });
 
   await updateTrade(id, {
