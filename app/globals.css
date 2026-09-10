@@ -18,6 +18,12 @@
     background: #000000 !important;
     color: #ffffff;
     margin: 0;
+  }
+
+  /* Safe-area padding lives on <body> only: applying it to html as well
+     stacks the insets twice and produces a large gap at the top of the
+     installed PWA. */
+  body {
     /* Bottom clearance for the fixed mobile bottom nav (hidden at sm+) */
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       calc(3.5rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
@@ -108,5 +114,19 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* On mobile, focusing an editable field means the soft keyboard is almost
+   always open. Hide the fixed bottom dock and drop the TradeForm save bar to
+   the keyboard edge so the two no longer overlap. Unlayered so it wins over
+   the Tailwind utilities on .save-bar. */
+@media (max-width: 639.98px) {
+  body:has(input:focus, textarea:focus, select:focus) nav[aria-label="Primary"] {
+    display: none;
+  }
+
+  body:has(input:focus, textarea:focus, select:focus) .save-bar {
+    bottom: env(safe-area-inset-bottom);
   }
 }
