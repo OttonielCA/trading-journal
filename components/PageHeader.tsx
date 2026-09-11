@@ -46,8 +46,8 @@ export default function PageHeader({
 
   return (
     <header
-      className="sticky z-30 -mx-4 mb-6 border-b border-hair bg-page/85 px-4 backdrop-blur-xl [overflow-anchor:none] sm:mb-10"
-      style={{ top: "env(safe-area-inset-top)" }}
+      className="sticky top-0 z-30 -mx-4 mb-6 border-b border-hair bg-page/85 px-4 backdrop-blur-xl [overflow-anchor:none] sm:mb-10"
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div
         className={`flex items-center justify-between gap-3 transition-all duration-200 ${
@@ -66,8 +66,10 @@ export default function PageHeader({
             </Link>
           )}
           <h1
-            className={`display-lg truncate text-ink transition-all duration-200 ${
-              compact ? "text-[15px]" : "text-[30px] sm:text-[44px]"
+            className={`display-lg text-ink transition-all duration-200 ${
+              compact
+                ? "text-[15px]"
+                : "text-[clamp(17px,calc(10vw_-_14px),30px)] sm:text-[44px]"
             }`}
           >
             <span className="text-dim">[</span>

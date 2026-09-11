@@ -139,8 +139,10 @@
   }
 
   body {
-    /* Bottom clearance for the fixed mobile bottom nav (hidden at sm+). */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    /* Bottom clearance for the fixed mobile bottom nav (hidden at sm+).
+       The top safe-area inset is owned by the sticky PageHeader, which keeps
+       the header pinned flush to the top on iOS standalone PWAs. */
+    padding: 0 env(safe-area-inset-right)
       calc(3.75rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
   }
 
