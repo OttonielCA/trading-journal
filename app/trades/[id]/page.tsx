@@ -9,6 +9,51 @@ import { formatTradeDateTimeLong } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
+function outcomeClass(outcome: string): string {
+  return outcome === "win"
+    ? "text-gain"
+    : outcome === "loss"
+      ? "text-loss"
+      : "text-be";
+}
+
+function SpecRow({
+  label,
+  value,
+  className = "",
+}: {
+  label: string;
+  value: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-hair py-3 last:border-b-0">
+      <span className="spec-label">{label}</span>
+      <span className={`data text-sm ${className}`}>{value}</span>
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  meta,
+  children,
+}: {
+  title: string;
+  meta?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="reg-marks border border-hair bg-panel p-5 sm:p-6">
+      <div className="mb-4 flex items-center justify-between border-b border-hair pb-3">
+        <span className="spec-label-strong">{title}</span>
+        {meta && <span className="spec-label">{meta}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export default async function TradeDetailPage({
   params,
 }: {
@@ -20,293 +65,240 @@ export default async function TradeDetailPage({
 
   const tradePosition = await getTradePosition(parseInt(id));
   const outcome = getTradeOutcome(trade);
-
   const dateStr = formatTradeDateTimeLong(trade.entry_time);
+  const exitDate = trade.exit_time
+    ? formatTradeDateTimeLong(trade.exit_time)
+    : null;
 
-  const exitDate = trade.exit_time ? formatTradeDateTimeLong(trade.exit_time) : null;
+  const hasRisk =
+    trade.stop_loss_price ||
+    trade.take_profit_price ||
+    trade.risk_percent ||
+    trade.risk_amount ||
+    trade.risk_reward_ratio;
+
+  const hasContext =
+    trade.timeframe ||
+    trade.session ||
+    trade.setup_type ||
+    trade.emotional_state ||
+    trade.followed_plan != null;
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <div className="max-w-5xl xl:max-w-6xl 2xl:max-w-7xl mx-auto px-4 py-8">
+    <div className="min-h-screen bg-page text-ink">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
         <PageHeader
           title={`TRADE #${tradePosition}`}
-          metadata={`${trade.symbol} • ${trade.direction.toUpperCase()}`}
+          metadata={`${trade.symbol} · ${trade.direction.toUpperCase()}`}
           backLink={{ href: "/trades", label: "All Trades" }}
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-          {/* Core Trade Data */}
-          <div className="border border-white/20 p-6">
-            <h3 className="text-xs tracking-wider text-white/60 uppercase mb-4">
-              Trade Details
-            </h3>
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-white/60">Symbol</span>
-                <span className="font-semibold">{trade.symbol}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Direction</span>
-                <span
-                  className={`text-xs tracking-wider ${
-                    trade.direction === "long"
-                      ? "text-[#22d3ee]"
-                      : "text-[#fb7185]"
-                  }`}
-                >
-                  {trade.direction.toUpperCase()}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Entry Price</span>
-                <span className="tabular-nums">
-                  ${trade.entry_price.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Exit Price</span>
-                <span className="tabular-nums">
-                  {trade.exit_price ? `$${trade.exit_price.toFixed(2)}` : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Lot Size</span>
-                <span className="tabular-nums">{trade.lot_size || "—"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Entry Time</span>
-                <span className="text-sm text-white/80">{dateStr}</span>
-              </div>
-              {exitDate && (
-                <div className="flex justify-between">
-                  <span className="text-white/60">Exit Time</span>
-                  <span className="text-sm text-white/80">{exitDate}</span>
-                </div>
-              )}
-            </div>
+        {/* Result banner */}
+        <div className="reg-marks mb-6 border border-hair bg-panel">
+          <div className="flex items-center justify-between border-b border-hair px-5 py-3">
+            <span className="font-heading text-2xl font-extrabold tracking-tight">
+              {trade.symbol}
+            </span>
+            <span
+              className={`stamp ${outcomeClass(outcome)}`}
+            >
+              {outcome === "break_even" ? "Break Even" : outcome}
+            </span>
           </div>
-
-          {/* Risk Management */}
-          <div className="border border-white/20 p-6">
-            <h3 className="text-xs tracking-wider text-white/60 uppercase mb-4">
-              Risk Management
-            </h3>
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="text-white/60">Stop Loss</span>
-                <span className="tabular-nums">
-                  {trade.stop_loss_price
-                    ? `$${trade.stop_loss_price.toFixed(2)}`
-                    : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Take Profit</span>
-                <span className="tabular-nums">
-                  {trade.take_profit_price
-                    ? `$${trade.take_profit_price.toFixed(2)}`
-                    : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Risk %</span>
-                <span className="tabular-nums">
-                  {trade.risk_percent ? `${trade.risk_percent.toFixed(1)}%` : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Risk Amount</span>
-                <span className="tabular-nums">
-                  {trade.risk_amount ? `$${trade.risk_amount.toFixed(2)}` : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Risk:Reward</span>
-                <span className="tabular-nums">
-                  {trade.risk_reward_ratio
-                    ? `1:${trade.risk_reward_ratio.toFixed(2)}`
-                    : "—"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Performance */}
-        <div className="border border-white/20 p-6 mb-6">
-          <h3 className="text-xs tracking-wider text-white/60 uppercase mb-4">
-            Performance
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div>
-              <div className="text-white/60 text-sm mb-1">P&L</div>
-              {trade.pnl !== null && trade.pnl !== undefined ? (
-                <div
-                  className={`text-2xl font-semibold tabular-nums ${
-                    trade.pnl > 0
-                      ? "text-[#22d3ee]"
-                      : trade.pnl < 0
-                      ? "text-[#fb7185]"
-                      : ""
-                  }`}
-                >
-                  {trade.pnl > 0 ? "+" : ""}${trade.pnl.toFixed(2)}
-                </div>
-              ) : (
-                <div className="text-2xl text-white/40">—</div>
-              )}
-            </div>
-            <div>
-              <div className="text-white/60 text-sm mb-1">Result</div>
-              <div className={`text-2xl font-semibold capitalize ${
-                outcome === "win"
-                  ? "text-[#22d3ee]"
-                  : outcome === "loss"
-                  ? "text-[#fb7185]"
-                  : "text-white/60"
-              }`}>
-                {outcome === "break_even" ? "Break Even" : outcome}
-              </div>
-            </div>
-            <div>
-              <div className="text-white/60 text-sm mb-1">R-Multiple</div>
-              {trade.r_multiple !== null && trade.r_multiple !== undefined ? (
-                <div
-                  className={`text-2xl font-semibold tabular-nums ${
-                    trade.r_multiple > 0
-                      ? "text-[#22d3ee]"
-                      : trade.r_multiple < 0
-                      ? "text-[#fb7185]"
-                      : ""
-                  }`}
-                >
-                  {trade.r_multiple > 0 ? "+" : ""}
-                  {trade.r_multiple.toFixed(2)}R
-                </div>
-              ) : (
-                <div className="text-2xl text-white/40">—</div>
-              )}
-            </div>
-            <div>
-              <div className="text-white/60 text-sm mb-1">Pips</div>
-              {trade.pips !== null && trade.pips !== undefined ? (
-                <div
-                  className={`text-2xl font-semibold tabular-nums ${
-                    trade.pips > 0
-                      ? "text-[#22d3ee]"
-                      : trade.pips < 0
-                      ? "text-[#fb7185]"
-                      : ""
-                  }`}
-                >
-                  {trade.pips > 0 ? "+" : ""}
-                  {trade.pips.toFixed(2)}
-                </div>
-              ) : (
-                <div className="text-2xl text-white/40">—</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Context */}
-        {(trade.timeframe || trade.session || trade.setup_type || trade.emotional_state !== null) && (
-          <div className="border border-white/20 p-6 mb-6">
-            <h3 className="text-xs tracking-wider text-white/60 uppercase mb-4">
-              Context
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {trade.timeframe && (
-                <div>
-                  <div className="text-white/60 text-sm mb-1">Timeframe</div>
-                  <div className="text-white">{trade.timeframe}</div>
-                </div>
-              )}
-              {trade.session && (
-                <div>
-                  <div className="text-white/60 text-sm mb-1">Session</div>
-                  <div className="text-white">{trade.session}</div>
-                </div>
-              )}
-              {trade.setup_type && (
-                <div>
-                  <div className="text-white/60 text-sm mb-1">Setup</div>
-                  <div className="text-white">{trade.setup_type}</div>
-                </div>
-              )}
-              {trade.emotional_state && (
-                <div>
-                  <div className="text-white/60 text-sm mb-1">Emotion</div>
-                  <div className="text-white">{trade.emotional_state}</div>
-                </div>
-              )}
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <span className="text-white/60 text-sm">Followed Plan:</span>
-              <span
-                className={
-                  trade.followed_plan ? "text-[#22d3ee]" : "text-[#fb7185]"
-                }
+          <div className="grid grid-cols-2 divide-x divide-hair sm:grid-cols-4">
+            <div className="p-4">
+              <div className="spec-label">P&L</div>
+              <div
+                className={`data mt-2 text-2xl font-semibold ${outcomeClass(
+                  outcome
+                )}`}
               >
-                {trade.followed_plan ? "Yes" : "No"}
-              </span>
+                {trade.pnl !== null && trade.pnl !== undefined
+                  ? `${trade.pnl > 0 ? "+" : ""}$${trade.pnl.toFixed(2)}`
+                  : "—"}
+              </div>
             </div>
+            <div className="p-4">
+              <div className="spec-label">R-Multiple</div>
+              <div
+                className={`data mt-2 text-2xl font-semibold ${
+                  trade.r_multiple && trade.r_multiple > 0
+                    ? "text-gain"
+                    : trade.r_multiple && trade.r_multiple < 0
+                      ? "text-loss"
+                      : "text-dim"
+                }`}
+              >
+                {trade.r_multiple !== null && trade.r_multiple !== undefined
+                  ? `${trade.r_multiple > 0 ? "+" : ""}${trade.r_multiple.toFixed(2)}R`
+                  : "—"}
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="spec-label">Pips</div>
+              <div
+                className={`data mt-2 text-2xl font-semibold ${
+                  trade.pips && trade.pips > 0
+                    ? "text-gain"
+                    : trade.pips && trade.pips < 0
+                      ? "text-loss"
+                      : "text-dim"
+                }`}
+              >
+                {trade.pips !== null && trade.pips !== undefined
+                  ? `${trade.pips > 0 ? "+" : ""}${trade.pips.toFixed(2)}`
+                  : "—"}
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="spec-label">Side</div>
+              <div
+                className={`mt-2 font-mono text-lg uppercase ${
+                  trade.direction === "long" ? "text-gain" : "text-loss"
+                }`}
+              >
+                {trade.direction}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Panel title="Trade Details">
+            <SpecRow label="Entry Price" value={`$${trade.entry_price.toFixed(2)}`} />
+            <SpecRow
+              label="Exit Price"
+              value={trade.exit_price ? `$${trade.exit_price.toFixed(2)}` : "—"}
+            />
+            <SpecRow label="Size" value={trade.lot_size || "—"} />
+            <SpecRow label="Entry Time" value={dateStr} />
+            <SpecRow label="Exit Time" value={exitDate ?? "—"} />
+          </Panel>
+
+          <Panel title="Risk Management">
+            {hasRisk ? (
+              <>
+                <SpecRow
+                  label="Stop Loss"
+                  value={
+                    trade.stop_loss_price
+                      ? `$${trade.stop_loss_price.toFixed(2)}`
+                      : "—"
+                  }
+                />
+                <SpecRow
+                  label="Take Profit"
+                  value={
+                    trade.take_profit_price
+                      ? `$${trade.take_profit_price.toFixed(2)}`
+                      : "—"
+                  }
+                />
+                <SpecRow
+                  label="Risk %"
+                  value={
+                    trade.risk_percent ? `${trade.risk_percent.toFixed(1)}%` : "—"
+                  }
+                />
+                <SpecRow
+                  label="Risk Amount"
+                  value={
+                    trade.risk_amount ? `$${trade.risk_amount.toFixed(2)}` : "—"
+                  }
+                />
+                <SpecRow
+                  label="Risk : Reward"
+                  value={
+                    trade.risk_reward_ratio
+                      ? `1:${trade.risk_reward_ratio.toFixed(2)}`
+                      : "—"
+                  }
+                />
+              </>
+            ) : (
+              <p className="py-2 text-sm text-dim">
+                No risk parameters were recorded for this trade.
+              </p>
+            )}
+          </Panel>
+        </div>
+
+        {hasContext && (
+          <div className="mt-6">
+            <Panel title="Context">
+              <div className="flex flex-wrap gap-2">
+                {trade.timeframe && (
+                  <span className="stamp text-ink">{trade.timeframe}</span>
+                )}
+                {trade.session && (
+                  <span className="stamp text-ink">{trade.session}</span>
+                )}
+                {trade.setup_type && (
+                  <span className="stamp text-ink">{trade.setup_type}</span>
+                )}
+                {trade.emotional_state && (
+                  <span className="stamp text-ink">
+                    {trade.emotional_state}
+                  </span>
+                )}
+                {trade.followed_plan != null && (
+                  <span
+                    className={`stamp ${
+                      trade.followed_plan ? "text-gain" : "text-loss"
+                    }`}
+                  >
+                    {trade.followed_plan ? "Plan Followed" : "Plan Broken"}
+                  </span>
+                )}
+              </div>
+            </Panel>
           </div>
         )}
 
-        {/* Notes and Tags */}
         {(trade.notes || trade.tags) && (
-          <div className="border border-white/20 p-6 mb-6">
-            {trade.tags && (
-              <div className="mb-4">
-                <h3 className="text-xs tracking-wider text-white/60 uppercase mb-3">
-                  Tags
-                </h3>
-                <div className="flex gap-2 flex-wrap">
+          <div className="mt-6">
+            <Panel title="Journal">
+              {trade.tags && (
+                <div className="mb-4 flex flex-wrap gap-1.5">
                   {trade.tags.split(",").map((tag, i) => (
                     <span
                       key={i}
-                      className="px-3 py-1 text-sm border border-white/20 text-white/80"
+                      className="border border-hair px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-dim"
                     >
                       {tag.trim()}
                     </span>
                   ))}
                 </div>
-              </div>
-            )}
-            {trade.notes && (
-              <div>
-                <h3 className="text-xs tracking-wider text-white/60 uppercase mb-3">
-                  Notes
-                </h3>
-                <p className="text-white/80 whitespace-pre-wrap">
+              )}
+              {trade.notes && (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink/90">
                   {trade.notes}
                 </p>
-              </div>
-            )}
+              )}
+            </Panel>
           </div>
         )}
 
-        {/* Chart */}
         {trade.chart_url && (
-          <div className="border border-white/20 p-6 mb-6">
-            <h3 className="text-xs tracking-wider text-white/60 uppercase mb-4">
-              Chart
-            </h3>
-            <ChartPreview chartUrl={trade.chart_url} symbol={trade.symbol} />
+          <div className="mt-6">
+            <Panel title="Chart">
+              <ChartPreview chartUrl={trade.chart_url} symbol={trade.symbol} />
+            </Panel>
           </div>
         )}
 
-        {/* Actions */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:gap-4">
           <Link
             href={`/trades/${trade.id}/edit`}
-            className="brutalist-button min-h-12 w-full text-center sm:w-auto"
+            className="btn btn-primary min-h-12 w-full sm:w-auto sm:px-8"
           >
             Edit Trade
           </Link>
           <div className="sm:flex-none">
-            <DeleteTradeButton tradeId={trade.id!} tradePosition={tradePosition} />
+            <DeleteTradeButton
+              tradeId={trade.id!}
+              tradePosition={tradePosition}
+            />
           </div>
         </div>
       </div>

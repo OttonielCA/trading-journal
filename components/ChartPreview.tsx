@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { parseChartUrl } from "@/lib/tradingview";
 import { toExchangeSymbol } from "@/lib/calc";
+import { getTheme, THEME_EVENT, type SpecTheme } from "@/lib/theme";
 
 interface ChartPreviewProps {
   chartUrl: string;
@@ -10,35 +11,29 @@ interface ChartPreviewProps {
 }
 
 const LINK_CLASS =
-  "inline-block text-sm text-[#22d3ee] hover:text-[#38bdf8] transition-colors";
+  "inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink";
 
-function WidgetFrame({ symbol }: { symbol: string }) {
-  const widgetUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(
-    toExchangeSymbol(symbol)
-  )}&interval=D&theme=dark&style=1&hide_side_toolbar=1&withdateranges=1`;
-  return (
-    <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
-      <iframe
-        src={widgetUrl}
-        className="absolute inset-0 w-full h-full border border-white/10"
-        style={{ minHeight: "300px" }}
-        title={`Live chart for ${symbol}`}
-        frameBorder="0"
-        allowFullScreen
-      />
-    </div>
-  );
+function useSpecTheme(): SpecTheme {
+  const [theme, setTheme] = useState<SpecTheme>("dark");
+  useEffect(() => {
+    const sync = () => setTheme(getTheme());
+    sync();
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
+  }, []);
+  return theme;
 }
 
 export default function ChartPreview({ chartUrl, symbol }: ChartPreviewProps) {
   const parsed = parseChartUrl(chartUrl);
   const [imgError, setImgError] = useState(false);
+  const theme = useSpecTheme();
+  const tvTheme = theme === "paper" ? "light" : "dark";
 
   if (!parsed) {
     return null;
   }
 
-  // Snapshot: render the CDN image directly, fall back to a link if it fails
   if (parsed.kind === "snapshot" && !imgError) {
     return (
       <div className="space-y-3">
@@ -46,7 +41,7 @@ export default function ChartPreview({ chartUrl, symbol }: ChartPreviewProps) {
           <img
             src={parsed.imageUrl}
             alt="Trade chart snapshot"
-            className="w-full border border-white/10"
+            className="reg-marks w-full border border-hair"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
           />
@@ -63,14 +58,23 @@ export default function ChartPreview({ chartUrl, symbol }: ChartPreviewProps) {
     );
   }
 
-  // Saved chart layout: can't be iframed, show a live widget for the symbol
   if (parsed.kind === "layout" || (parsed.kind === "snapshot" && imgError)) {
     return (
       <div className="space-y-3">
-        <WidgetFrame symbol={symbol} />
-        <p className="text-xs text-white/40">
-          Live chart for {symbol}. Saved drawings can&apos;t be embedded — open
-          the original to view them.
+        <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+          <iframe
+            src={`https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(
+              toExchangeSymbol(symbol)
+            )}&interval=D&theme=${tvTheme}&style=1&hide_side_toolbar=1&withdateranges=1`}
+            className="absolute inset-0 h-full w-full border border-hair"
+            style={{ minHeight: "300px" }}
+            title={`Live chart for ${symbol}`}
+            frameBorder="0"
+            allowFullScreen
+          />
+        </div>
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+          Live chart for {symbol}. Saved drawings can&apos;t be embedded.
         </p>
         <a
           href={parsed.pageUrl}
@@ -84,14 +88,13 @@ export default function ChartPreview({ chartUrl, symbol }: ChartPreviewProps) {
     );
   }
 
-  // Genuinely embeddable TradingView page
   if (parsed.kind === "embed") {
     return (
       <div className="space-y-3">
         <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
           <iframe
             src={parsed.embedUrl}
-            className="absolute inset-0 w-full h-full border border-white/10"
+            className="absolute inset-0 h-full w-full border border-hair"
             style={{ minHeight: "300px" }}
             title="TradingView chart"
             frameBorder="0"
@@ -110,7 +113,6 @@ export default function ChartPreview({ chartUrl, symbol }: ChartPreviewProps) {
     );
   }
 
-  // Anything else: plain link
   return (
     <a
       href={parsed.pageUrl}

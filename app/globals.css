@@ -1,112 +1,409 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ─────────────────────────────────────────────────────────────
+   Spec Sheet — theme tokens
+   Dark is canonical. [data-theme="paper"] is the lightness flip.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: dark;
+
+  --page: #000000;
+  --panel: #0a0a0a;
+  --panel-2: #111111;
+  --ink: #ffffff;
+  --dim: rgba(255, 255, 255, 0.55);
+  --hair: rgba(255, 255, 255, 0.18);
+  --hair-strong: rgba(255, 255, 255, 0.34);
+  --signal: #e5322d;
+  --steel: #b0b0ab;
+  --gain: var(--ink);
+  --loss: var(--signal);
+  --be: var(--steel);
+  --grain-opacity: 0.035;
+
+  /* shadcn token bridge — re-point primitives at the Spec Sheet palette */
+  --background: var(--page);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--page);
+  --secondary: color-mix(in srgb, var(--ink) 10%, transparent);
+  --secondary-foreground: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 8%, transparent);
+  --muted-foreground: var(--dim);
+  --accent: color-mix(in srgb, var(--ink) 12%, transparent);
+  --accent-foreground: var(--ink);
+  --destructive: var(--signal);
+  --border: var(--hair);
+  --input: var(--hair);
+  --ring: var(--ink);
+  --radius: 0rem;
+  --sidebar: var(--panel);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: var(--page);
+  --sidebar-accent: color-mix(in srgb, var(--ink) 10%, transparent);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--hair);
+  --sidebar-ring: var(--ink);
+}
+
+[data-theme="paper"] {
+  color-scheme: light;
+
+  --page: #edeae0;
+  --panel: #e4e0d4;
+  --panel-2: #dcd7c9;
+  --ink: #0a0a0a;
+  --dim: rgba(0, 0, 0, 0.55);
+  --hair: rgba(0, 0, 0, 0.18);
+  --hair-strong: rgba(0, 0, 0, 0.4);
+  --signal: #d42a25;
+  --steel: #87877f;
+  --grain-opacity: 0.05;
+}
 
 @theme inline {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-heading: var(--font-inter-tight), var(--font-inter), system-ui,
+    sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+
+  /* Spec Sheet semantic colors */
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-hair: var(--hair);
+  --color-hair-strong: var(--hair-strong);
+  --color-signal: var(--signal);
+  --color-steel: var(--steel);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-be: var(--be);
+
+  /* shadcn aliases */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  /* Hard edges everywhere by default */
+  --radius-sm: 0rem;
+  --radius-md: 0rem;
+  --radius-lg: 0rem;
+  --radius-xl: 0rem;
+  --radius-2xl: 0rem;
+  --radius-3xl: 0rem;
+  --radius-4xl: 0rem;
 }
 
 @layer base {
-  :root {
-    --bg: #000000;
-    --text: #ffffff;
-    --muted: #9a9a9a;
-    --border: rgba(255, 255, 255, 0.16);
-    --border-soft: rgba(255, 255, 255, 0.12);
-    color-scheme: dark;
-  }
-
-  html, body {
-    background: #000000 !important;
-    color: #ffffff;
+  html,
+  body {
+    background: var(--page) !important;
+    color: var(--ink);
     margin: 0;
   }
 
-  /* Safe-area padding lives on <body> only: applying it to html as well
-     stacks the insets twice and produces a large gap at the top of the
-     installed PWA. */
   body {
-    /* Bottom clearance for the fixed mobile bottom nav (hidden at sm+) */
+    /* Bottom clearance for the fixed mobile bottom nav (hidden at sm+). */
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
-      calc(3.5rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+      calc(3.75rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
   }
 
   @media (min-width: 640px) {
-    html, body {
+    html,
+    body {
       padding-bottom: 0;
     }
   }
 
   html {
     -webkit-tap-highlight-color: transparent;
+    font-family: var(--font-sans);
   }
 
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 
   * {
     box-sizing: border-box;
   }
 
+  ::selection {
+    background: var(--signal);
+    color: #fff;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       animation: none !important;
       transition: none !important;
     }
   }
 }
 
-/* Brutalist Design Components (in the components layer so Tailwind
-   utilities can still override individual properties) */
 @layer components {
-  /* Buttons */
-  .brutalist-button {
-    @apply border border-white/20 bg-black px-6 py-3 text-sm tracking-wider
-           font-medium hover:bg-white/5 hover:border-white/40 transition-colors uppercase;
+  /* ── Typography ─────────────────────────────────────────── */
+  .display-xl {
+    font-family: var(--font-heading);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.9;
+    text-transform: uppercase;
   }
 
-  .brutalist-button-primary {
-    @apply border-2 border-white bg-white px-6 py-3 text-sm tracking-wider
-           font-medium text-black hover:bg-white/90 transition-colors uppercase;
+  .display-lg {
+    font-family: var(--font-heading);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.94;
+    text-transform: uppercase;
   }
 
-  /* Form Elements */
-  .brutalist-input {
-    @apply w-full h-11 px-4 border border-white/20 bg-black text-white
-           focus:border-white/40 focus:outline-none transition-colors;
+  .display-md {
+    font-family: var(--font-heading);
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    text-transform: uppercase;
   }
 
-  .brutalist-label {
-    @apply block text-xs tracking-wider text-white/60 mb-2 uppercase;
+  .spec-label {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--dim);
   }
 
-  /* Layout */
-  .brutalist-divider {
-    @apply border-t border-white/20;
+  .spec-label-strong {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
 
-  /* Tables */
-  .brutalist-table {
-    @apply w-full text-sm;
+  .data {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
   }
 
-  .brutalist-table thead th {
-    @apply py-3 text-xs tracking-wider text-white/60 border-b border-white/20 uppercase;
+  /* ── Surfaces ───────────────────────────────────────────── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--hair);
   }
 
-  .brutalist-table tbody tr {
-    @apply border-b border-white/10 hover:bg-white/5 transition-colors;
+  .hairline {
+    border-color: var(--hair);
   }
 
-  .brutalist-table tbody td {
-    @apply py-4;
+  /* Corner registration marks used on spec blocks, charts, cards */
+  .reg-marks {
+    position: relative;
+  }
+
+  .reg-marks::before,
+  .reg-marks::after {
+    content: "";
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    pointer-events: none;
+    border-color: var(--hair-strong);
+  }
+
+  .reg-marks::before {
+    top: -1px;
+    left: -1px;
+    border-top: 1px solid var(--hair-strong);
+    border-left: 1px solid var(--hair-strong);
+  }
+
+  .reg-marks::after {
+    top: -1px;
+    right: -1px;
+    border-top: 1px solid var(--hair-strong);
+    border-right: 1px solid var(--hair-strong);
+  }
+
+  /* ── Buttons ────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--hair);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: background-color 150ms ease, border-color 150ms ease,
+      color 150ms ease, transform 150ms ease;
+  }
+
+  .btn:active {
+    transform: scale(0.985);
+  }
+
+  @media (hover: hover) {
+    .btn:hover {
+      border-color: var(--hair-strong);
+      background: color-mix(in srgb, var(--ink) 6%, transparent);
+    }
+  }
+
+  .btn-primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--page);
+    font-weight: 600;
+  }
+
+  @media (hover: hover) {
+    .btn-primary:hover {
+      background: color-mix(in srgb, var(--ink) 88%, transparent);
+      border-color: color-mix(in srgb, var(--ink) 88%, transparent);
+    }
+  }
+
+  .btn-danger {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+
+  @media (hover: hover) {
+    .btn-danger:hover {
+      background: color-mix(in srgb, var(--signal) 12%, transparent);
+      border-color: var(--signal);
+    }
+  }
+
+  .btn-solid-danger {
+    background: var(--signal);
+    border-color: var(--signal);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* ── Form fields ────────────────────────────────────────── */
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--hair);
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .field::placeholder {
+    color: color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+
+  .field:focus {
+    border-color: var(--ink);
+  }
+
+  .field-select {
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+      linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 2.25rem;
+  }
+
+  /* ── Stamps & tags ──────────────────────────────────────── */
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid currentColor;
+    font-family: var(--font-mono);
+    font-size: 0.5625rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    line-height: 1;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.625rem;
+    border: 1px solid var(--hair);
+    color: var(--dim);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: border-color 150ms ease, color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .chip[data-active="true"] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--page);
+    font-weight: 600;
   }
 }
 
 @layer utilities {
-  /* Hide scrollbars on horizontal scrollers */
   .no-scrollbar {
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -114,6 +411,18 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Subtle film grain — one cheap data-URI layer */
+  .grain::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
   }
 }
 

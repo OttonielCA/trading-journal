@@ -19,7 +19,7 @@ export default async function Home() {
     .toUpperCase()} • 30D`;
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-page text-ink">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
         <PageHeader
           title="TRADING JOURNAL"
@@ -34,7 +34,7 @@ export default async function Home() {
 
         <OpenPositions trades={openTrades} />
 
-        <div className="border-t border-white/20 pt-12">
+        <div className="border-t border-hair pt-12">
           <TradeList trades={trades} />
         </div>
       </div>

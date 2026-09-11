@@ -14,7 +14,7 @@ export default async function TradesPage() {
     .toUpperCase()} • 30D`;
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-page text-ink">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
         <PageHeader
           title="ALL TRADES"
@@ -25,8 +25,8 @@ export default async function TradesPage() {
         <StatsBar stats={stats} mode="horizontal" />
 
         <div className="mt-12">
-          <div className="mb-6 text-xs uppercase tracking-wider text-white/60">
-            Trade History ({trades.length} Trades)
+          <div className="mb-5 spec-label-strong">
+            Trade History · {trades.length}
           </div>
           <TradeList trades={trades} showViewAllButton={false} />
         </div>

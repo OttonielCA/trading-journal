@@ -38,6 +38,9 @@ trades.db
 install.ps1
 FIXES_APPLIED.md
 
+# design reference images (not app assets)
+/img/
+
 # vercel
 .vercel
 

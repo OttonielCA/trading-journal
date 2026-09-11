@@ -2,6 +2,14 @@
 
 import { addTrade } from "@/app/actions";
 import { useRef, useState, useEffect } from "react";
+import { toast } from "sonner";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerFooter,
+} from "@/components/ui/drawer";
 
 interface TradeFormProps {
   recentSymbols: string[];
@@ -28,23 +36,25 @@ const DEFAULT_VALUES: RememberedValues = {
 };
 
 const LOT_PRESETS = ["0.01", "0.1", "1.0", "5.0", "10"];
+const TIMEFRAMES = ["M5", "M15", "M30", "H1", "H4", "D1"];
+const SESSIONS = ["Asian", "London", "New York", "Overlap"];
+const SETUPS = ["Breakout", "Pullback", "Reversal", "Continuation", "Range"];
+const EMOTIONS = ["Calm", "Confident", "Anxious", "Fearful", "FOMO", "Revenge"];
 
 export default function TradeForm({ recentSymbols }: TradeFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const symbolInputRef = useRef<HTMLInputElement>(null);
   const [symbol, setSymbol] = useState("");
   const [direction, setDirection] = useState<"long" | "short">("long");
-  const [showContext, setShowContext] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
   const [lotSize, setLotSize] = useState("1.0");
   const [riskPercent, setRiskPercent] = useState("");
   const [timeframe, setTimeframe] = useState("");
   const [session, setSession] = useState("");
   const [setupType, setSetupType] = useState("");
   const [emotionalState, setEmotionalState] = useState("");
+  const [followedPlan, setFollowedPlan] = useState(true);
 
-  // Load remembered values from localStorage on mount.
-  // Deliberately post-mount: an SSR-safe initial render requires the first
-  // client render to match the server, so we hydrate from localStorage after.
   useEffect(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("tradeFormLastValues");
@@ -66,39 +76,32 @@ export default function TradeForm({ recentSymbols }: TradeFormProps) {
     }
   }, []);
 
-  // Keyboard shortcuts handler (desktop only — hints are hidden on mobile)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      // Ctrl+Enter or Cmd+Enter: Submit form
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         formRef.current?.requestSubmit();
       }
-
-      // Ctrl+L: Focus and clear symbol field
       if (e.ctrlKey && e.key === "l" && !e.shiftKey) {
         e.preventDefault();
         setSymbol("");
         symbolInputRef.current?.focus();
       }
-
-      // Ctrl+Shift+L: Toggle direction
       if (e.ctrlKey && e.shiftKey && e.key === "L") {
         e.preventDefault();
         setDirection((prev) => (prev === "long" ? "short" : "long"));
       }
     }
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   async function handleSubmit(formData: FormData) {
+    const loggedSymbol = (formData.get("symbol") as string) || symbol;
     await addTrade(formData);
 
-    // Save remembered values to localStorage
     const rememberedValues: RememberedValues = {
-      symbol: (formData.get("symbol") as string) || symbol,
+      symbol: loggedSymbol,
       risk_percent: riskPercent,
       timeframe,
       session,
@@ -111,11 +114,10 @@ export default function TradeForm({ recentSymbols }: TradeFormProps) {
       localStorage.setItem("tradeFormLastValues", JSON.stringify(rememberedValues));
     }
 
-    // Reset form but keep remembered values
     formRef.current?.reset();
     setDirection("long");
-    setShowContext(false);
-    // lotSize, timeframe, session, setupType, emotionalState stay as they are
+    setContextOpen(false);
+    toast.success("Trade logged", { description: loggedSymbol.toUpperCase() });
   }
 
   function handleClearRemembered() {
@@ -126,415 +128,428 @@ export default function TradeForm({ recentSymbols }: TradeFormProps) {
     setSetupType(DEFAULT_VALUES.setup_type);
     setEmotionalState(DEFAULT_VALUES.emotional_state);
     setLotSize(DEFAULT_VALUES.lot_size);
-
     if (typeof window !== "undefined") {
       localStorage.removeItem("tradeFormLastValues");
     }
+    toast("Remembered values cleared");
   }
 
+  const activeContextCount = [
+    riskPercent,
+    timeframe,
+    session,
+    setupType,
+    emotionalState,
+  ].filter(Boolean).length;
+
   return (
-    <form
-      ref={formRef}
-      action={handleSubmit}
-      id="log"
-      className="@container border border-white/20 bg-black p-5 sm:p-6"
-    >
-      {/* ── Quick log: the minimum needed to record a trade ── */}
-      <div className="grid grid-cols-1 @xl:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="symbol" className="brutalist-label">
-            Symbol
-          </label>
-          <input
-            ref={symbolInputRef}
-            type="text"
-            id="symbol"
-            name="symbol"
-            required
-            autoComplete="off"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            list="recent-symbols"
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-            placeholder="AAPL"
-            className="brutalist-input text-base"
-          />
-          <datalist id="recent-symbols">
-            {recentSymbols.map((sym) => (
-              <option key={sym} value={sym} />
-            ))}
-          </datalist>
+    <>
+      <form
+        ref={formRef}
+        action={handleSubmit}
+        id="log"
+        className="reg-marks @container scroll-mt-24 border border-hair bg-panel p-5 sm:p-6"
+      >
+        <div className="mb-5 flex items-center justify-between border-b border-hair pb-3">
+          <span className="spec-label-strong">New Entry</span>
+          <span className="spec-label">
+            {new Date()
+              .toLocaleDateString("en-CA", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              })
+              .replace(/-/g, ".")}
+          </span>
         </div>
 
-        <div>
-          <label className="brutalist-label">Direction</label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setDirection("long")}
-              className={`min-h-12 border transition-all text-sm tracking-wider font-medium ${
-                direction === "long"
-                  ? "border-white bg-white text-black"
-                  : "border-white/20 bg-black text-white/60 hover:border-white/40"
-              }`}
-            >
-              LONG
-            </button>
-            <button
-              type="button"
-              onClick={() => setDirection("short")}
-              className={`min-h-12 border transition-all text-sm tracking-wider font-medium ${
-                direction === "short"
-                  ? "border-white bg-white text-black"
-                  : "border-white/20 bg-black text-white/60 hover:border-white/40"
-              }`}
-            >
-              SHORT
-            </button>
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+          <div>
+            <label htmlFor="symbol" className="spec-label mb-2 block">
+              Symbol
+            </label>
+            <input
+              ref={symbolInputRef}
+              type="text"
+              id="symbol"
+              name="symbol"
+              required
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              list="recent-symbols"
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+              placeholder="AAPL"
+              className="field font-medium tracking-wide"
+            />
+            <datalist id="recent-symbols">
+              {recentSymbols.map((sym) => (
+                <option key={sym} value={sym} />
+              ))}
+            </datalist>
           </div>
-          <input type="hidden" name="direction" value={direction} />
-        </div>
-      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-4 @4xl:grid-cols-3">
-        <div>
-          <label htmlFor="entry_price" className="brutalist-label">
-            Entry Price
-          </label>
-          <input
-            type="number"
-            id="entry_price"
-            name="entry_price"
-            required
-            inputMode="decimal"
-            step="0.01"
-            placeholder="2650.00"
-            className="brutalist-input text-base"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="exit_price" className="brutalist-label">
-            Exit Price{" "}
-            <span className="text-white/40 font-normal lowercase">
-              (optional)
-            </span>
-          </label>
-          <input
-            type="number"
-            id="exit_price"
-            name="exit_price"
-            inputMode="decimal"
-            step="0.01"
-            placeholder="2685.50"
-            className="brutalist-input text-base"
-          />
-        </div>
-
-        <div className="col-span-2 @4xl:col-span-1">
-          <label htmlFor="lot_size" className="brutalist-label">
-            Lot Size
-          </label>
-          <input
-            type="number"
-            id="lot_size"
-            name="lot_size"
-            inputMode="decimal"
-            step="0.01"
-            min="0.01"
-            value={lotSize}
-            onChange={(e) => setLotSize(e.target.value)}
-            placeholder="1.0"
-            className="brutalist-input text-base"
-          />
-          <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
-            {LOT_PRESETS.map((preset) => (
+          <div>
+            <label className="spec-label mb-2 block">Direction</label>
+            <div className="grid grid-cols-2 border border-hair">
               <button
-                key={preset}
                 type="button"
-                onClick={() => setLotSize(preset)}
-                className={`min-h-9 shrink-0 px-3 text-xs transition-colors ${
-                  lotSize === preset
-                    ? "border border-white bg-white text-black"
-                    : "border border-white/20 text-white/70 hover:border-white/40"
-                }`}
+                onClick={() => setDirection("long")}
+                data-active={direction === "long"}
+                className="min-h-11 font-mono text-xs uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
               >
-                {preset}
+                Long
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setDirection("short")}
+                data-active={direction === "short"}
+                className="min-h-11 border-l border-hair font-mono text-xs uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
+              >
+                Short
+              </button>
+            </div>
+            <input type="hidden" name="direction" value={direction} />
           </div>
         </div>
-      </div>
 
-      {/* Hidden fallbacks so remembered values still submit when the
-          context section is collapsed */}
-      {!showContext && (
-        <>
-          <input type="hidden" name="followed_plan" value="on" />
-          {riskPercent && (
-            <input type="hidden" name="risk_percent" value={riskPercent} />
-          )}
-          {timeframe && (
-            <input type="hidden" name="timeframe" value={timeframe} />
-          )}
-          {session && <input type="hidden" name="session" value={session} />}
-          {setupType && (
-            <input type="hidden" name="setup_type" value={setupType} />
-          )}
-          {emotionalState && (
-            <input type="hidden" name="emotional_state" value={emotionalState} />
-          )}
-        </>
-      )}
-
-      {/* ── Add Context: risk, journaling fields, notes ── */}
-      {showContext && (
-        <div className="mt-5 space-y-5 border-t border-white/15 pt-5">
-          <div className="text-xs tracking-wider text-white/60 uppercase">
-            Context
+        <div className="mt-4 grid grid-cols-2 gap-4 @4xl:grid-cols-3">
+          <div>
+            <label htmlFor="entry_price" className="spec-label mb-2 block">
+              Entry
+            </label>
+            <input
+              type="number"
+              id="entry_price"
+              name="entry_price"
+              required
+              inputMode="decimal"
+              step="0.01"
+              placeholder="2650.00"
+              className="field"
+            />
           </div>
 
-          <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="stop_loss_price" className="brutalist-label">
-                Stop Loss{" "}
-                <span className="text-white/40 font-normal lowercase">
-                  (optional)
-                </span>
-              </label>
-              <input
-                type="number"
-                id="stop_loss_price"
-                name="stop_loss_price"
-                inputMode="decimal"
-                step="0.01"
-                placeholder="2635.00"
-                className="brutalist-input text-base"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="take_profit_price" className="brutalist-label">
-                Take Profit{" "}
-                <span className="text-white/40 font-normal lowercase">
-                  (optional)
-                </span>
-              </label>
-              <input
-                type="number"
-                id="take_profit_price"
-                name="take_profit_price"
-                inputMode="decimal"
-                step="0.01"
-                placeholder="2695.00"
-                className="brutalist-input text-base"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="risk_percent" className="brutalist-label">
-                Risk %{" "}
-                <span className="text-white/40 font-normal lowercase">
-                  (optional)
-                </span>
-              </label>
-              <input
-                type="number"
-                id="risk_percent"
-                name="risk_percent"
-                inputMode="decimal"
-                step="0.1"
-                value={riskPercent}
-                onChange={(e) => setRiskPercent(e.target.value)}
-                placeholder="1.0"
-                className="brutalist-input text-base"
-              />
-            </div>
+          <div>
+            <label htmlFor="exit_price" className="spec-label mb-2 block">
+              Exit <span className="text-dim">/ opt</span>
+            </label>
+            <input
+              type="number"
+              id="exit_price"
+              name="exit_price"
+              inputMode="decimal"
+              step="0.01"
+              placeholder="—"
+              className="field"
+            />
           </div>
 
-          <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="timeframe" className="brutalist-label">
-                Timeframe
-              </label>
-              <select
-                id="timeframe"
-                name="timeframe"
-                value={timeframe}
-                onChange={(e) => setTimeframe(e.target.value)}
-                className="brutalist-input text-base"
-              >
-                <option value="">Select...</option>
-                <option value="M5">M5</option>
-                <option value="M15">M15</option>
-                <option value="M30">M30</option>
-                <option value="H1">H1</option>
-                <option value="H4">H4</option>
-                <option value="D1">D1</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="session" className="brutalist-label">
-                Session
-              </label>
-              <select
-                id="session"
-                name="session"
-                value={session}
-                onChange={(e) => setSession(e.target.value)}
-                className="brutalist-input text-base"
-              >
-                <option value="">Select...</option>
-                <option value="Asian">Asian</option>
-                <option value="London">London</option>
-                <option value="New York">New York</option>
-                <option value="Overlap">Overlap</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="setup_type" className="brutalist-label">
-                Setup Type
-              </label>
-              <select
-                id="setup_type"
-                name="setup_type"
-                value={setupType}
-                onChange={(e) => setSetupType(e.target.value)}
-                className="brutalist-input text-base"
-              >
-                <option value="">Select...</option>
-                <option value="Breakout">Breakout</option>
-                <option value="Pullback">Pullback</option>
-                <option value="Reversal">Reversal</option>
-                <option value="Continuation">Continuation</option>
-                <option value="Range">Range</option>
-              </select>
+          <div className="col-span-2 @4xl:col-span-1">
+            <label htmlFor="lot_size" className="spec-label mb-2 block">
+              Size
+            </label>
+            <input
+              type="number"
+              id="lot_size"
+              name="lot_size"
+              inputMode="decimal"
+              step="0.01"
+              min="0.01"
+              value={lotSize}
+              onChange={(e) => setLotSize(e.target.value)}
+              placeholder="1.0"
+              className="field"
+            />
+            <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto">
+              {LOT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setLotSize(preset)}
+                  data-active={lotSize === preset}
+                  className="chip shrink-0 active:scale-[0.97]"
+                >
+                  {preset}
+                </button>
+              ))}
             </div>
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="emotional_state" className="brutalist-label">
-                Emotional State
-              </label>
-              <select
-                id="emotional_state"
+        {followedPlan && <input type="hidden" name="followed_plan" value="on" />}
+
+        {!contextOpen && (
+          <>
+            {riskPercent && (
+              <input type="hidden" name="risk_percent" value={riskPercent} />
+            )}
+            {timeframe && (
+              <input type="hidden" name="timeframe" value={timeframe} />
+            )}
+            {session && <input type="hidden" name="session" value={session} />}
+            {setupType && (
+              <input type="hidden" name="setup_type" value={setupType} />
+            )}
+            {emotionalState && (
+              <input
+                type="hidden"
                 name="emotional_state"
                 value={emotionalState}
-                onChange={(e) => setEmotionalState(e.target.value)}
-                className="brutalist-input text-base"
-              >
-                <option value="">Select...</option>
-                <option value="Calm">Calm</option>
-                <option value="Confident">Confident</option>
-                <option value="Anxious">Anxious</option>
-                <option value="Fearful">Fearful</option>
-                <option value="FOMO">FOMO</option>
-                <option value="Revenge">Revenge</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="chart_url" className="brutalist-label">
-                TradingView Chart{" "}
-                <span className="text-white/40 font-normal lowercase">
-                  (optional)
-                </span>
-              </label>
-              <input
-                type="url"
-                id="chart_url"
-                name="chart_url"
-                inputMode="url"
-                placeholder="https://tradingview.com/..."
-                className="brutalist-input text-base"
               />
-            </div>
-          </div>
+            )}
+          </>
+        )}
 
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id="followed_plan"
-              name="followed_plan"
-              defaultChecked
-              className="h-5 w-5 border border-white/20 bg-black checked:bg-white"
-            />
-            <label htmlFor="followed_plan" className="brutalist-label mb-0">
-              Followed Trading Plan
-            </label>
-          </div>
-
-          <div>
-            <label htmlFor="tags" className="brutalist-label">
-              Tags{" "}
-              <span className="text-white/40 font-normal lowercase">
-                (comma-separated)
-              </span>
-            </label>
-            <input
-              type="text"
-              id="tags"
-              name="tags"
-              placeholder="Support Bounce, NY Session"
-              className="brutalist-input text-base"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="notes" className="brutalist-label">
-              Notes
-            </label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows={3}
-              placeholder="Trade setup, market conditions, reasons for entry..."
-              className="w-full px-4 py-3 border border-white/20 bg-black text-white placeholder-white/40 focus:border-white/40 focus:outline-none transition-colors text-base resize-none"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ── Save row (scrolls with the form) ── */}
-      <div className="-mx-5 -mb-5 mt-5 border-t border-white/20 bg-black px-5 pb-4 pt-3 sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-2">
-        <div className="flex gap-2.5 sm:gap-3">
+        <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
           <button
             type="submit"
-            className="brutalist-button-primary min-h-12 flex-1 px-3 text-xs sm:flex-none sm:px-6 sm:text-sm"
+            className="btn btn-primary min-h-12 flex-1 sm:flex-none sm:px-8"
           >
             Save Trade
           </button>
-
           <button
             type="button"
-            onClick={() => setShowContext((visible) => !visible)}
-            className="brutalist-button min-h-12 flex-1 px-3 text-xs sm:flex-none sm:px-6 sm:text-sm"
-            aria-expanded={showContext}
+            onClick={() => setContextOpen(true)}
+            className="btn min-h-12 flex-1 sm:flex-none"
+            aria-haspopup="dialog"
           >
-            {showContext ? "Hide Context" : "Add Context"}
+            Add Context
+            {activeContextCount > 0 && (
+              <span className="stamp text-ink">+{activeContextCount}</span>
+            )}
           </button>
-
           <button
             type="button"
             onClick={handleClearRemembered}
-            className="brutalist-button min-h-12 px-3 text-xs sm:px-6 sm:text-sm"
+            className="btn min-h-12"
             title="Clear remembered values"
           >
             Clear
           </button>
         </div>
 
-        <div className="mt-3 hidden text-xs text-white/40 sm:block">
-          <span className="inline-block mr-4">Ctrl+Enter to save</span>
-          <span className="inline-block mr-4">Ctrl+L to focus symbol</span>
-          <span className="inline-block">Ctrl+Shift+L to toggle direction</span>
+        <div className="mt-3 hidden font-mono text-[10px] uppercase tracking-[0.12em] text-dim sm:block">
+          <span className="mr-5">⌘/Ctrl+↵ save</span>
+          <span className="mr-5">⌘/Ctrl+L symbol</span>
+          <span>⇧ toggle</span>
         </div>
-      </div>
-    </form>
+      </form>
+
+      <Drawer open={contextOpen} onOpenChange={setContextOpen} showSwipeHandle>
+        <DrawerContent className="border-t border-hair bg-panel text-ink">
+          <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
+            <span className="spec-label-strong">Context</span>
+            <DrawerTitle className="display-md mt-1 text-lg text-ink">
+              Trade Detail
+            </DrawerTitle>
+          </DrawerHeader>
+
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="stop_loss_price" className="spec-label mb-2 block">
+                  Stop
+                </label>
+                <input
+                  type="number"
+                  id="stop_loss_price"
+                  name="stop_loss_price"
+                  form="log"
+                  inputMode="decimal"
+                  step="0.01"
+                  placeholder="—"
+                  className="field"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="take_profit_price"
+                  className="spec-label mb-2 block"
+                >
+                  Target
+                </label>
+                <input
+                  type="number"
+                  id="take_profit_price"
+                  name="take_profit_price"
+                  form="log"
+                  inputMode="decimal"
+                  step="0.01"
+                  placeholder="—"
+                  className="field"
+                />
+              </div>
+              <div>
+                <label htmlFor="risk_percent" className="spec-label mb-2 block">
+                  Risk %
+                </label>
+                <input
+                  type="number"
+                  id="risk_percent"
+                  form="log"
+                  inputMode="decimal"
+                  step="0.1"
+                  value={riskPercent}
+                  onChange={(e) => setRiskPercent(e.target.value)}
+                  placeholder="1.0"
+                  className="field"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="timeframe" className="spec-label mb-2 block">
+                  Timeframe
+                </label>
+                <select
+                  id="timeframe"
+                  form="log"
+                  value={timeframe}
+                  onChange={(e) => setTimeframe(e.target.value)}
+                  className="field field-select"
+                >
+                  <option value="">—</option>
+                  {TIMEFRAMES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="session" className="spec-label mb-2 block">
+                  Session
+                </label>
+                <select
+                  id="session"
+                  form="log"
+                  value={session}
+                  onChange={(e) => setSession(e.target.value)}
+                  className="field field-select"
+                >
+                  <option value="">—</option>
+                  {SESSIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="setup_type" className="spec-label mb-2 block">
+                  Setup
+                </label>
+                <select
+                  id="setup_type"
+                  form="log"
+                  value={setupType}
+                  onChange={(e) => setSetupType(e.target.value)}
+                  className="field field-select"
+                >
+                  <option value="">—</option>
+                  {SETUPS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="emotional_state" className="spec-label mb-2 block">
+                  Emotion
+                </label>
+                <select
+                  id="emotional_state"
+                  form="log"
+                  value={emotionalState}
+                  onChange={(e) => setEmotionalState(e.target.value)}
+                  className="field field-select"
+                >
+                  <option value="">—</option>
+                  {EMOTIONS.map((e) => (
+                    <option key={e} value={e}>
+                      {e}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="chart_url" className="spec-label mb-2 block">
+                TradingView Chart <span className="text-dim">/ opt</span>
+              </label>
+              <input
+                type="url"
+                id="chart_url"
+                name="chart_url"
+                form="log"
+                inputMode="url"
+                placeholder="https://tradingview.com/..."
+                className="field sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="tags" className="spec-label mb-2 block">
+                Tags <span className="text-dim">/ comma-separated</span>
+              </label>
+              <input
+                type="text"
+                id="tags"
+                name="tags"
+                form="log"
+                placeholder="Support Bounce, NY Session"
+                className="field sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="notes" className="spec-label mb-2 block">
+                Notes
+              </label>
+              <textarea
+                id="notes"
+                name="notes"
+                form="log"
+                rows={3}
+                placeholder="Setup, market conditions, reasons for entry..."
+                className="field h-auto resize-none py-3 font-sans leading-relaxed sm:text-sm"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFollowedPlan((v) => !v)}
+              data-active={followedPlan}
+              className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink"
+            >
+              <span
+                className="flex h-5 w-5 items-center justify-center border border-hair-strong text-page data-[on=true]:bg-ink"
+                data-on={followedPlan}
+                aria-hidden
+              >
+                {followedPlan ? "✓" : ""}
+              </span>
+              <span className="spec-label-strong">Followed trading plan</span>
+            </button>
+          </div>
+
+          <DrawerFooter className="border-t border-hair px-5 py-4">
+            <button
+              type="button"
+              onClick={() => setContextOpen(false)}
+              className="btn btn-primary min-h-12 w-full"
+            >
+              Done
+            </button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 }

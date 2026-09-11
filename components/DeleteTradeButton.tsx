@@ -3,60 +3,84 @@
 import { useState } from "react";
 import { removeTrade } from "@/app/actions";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+  DrawerFooter,
+} from "@/components/ui/drawer";
 
 export default function DeleteTradeButton({
   tradeId,
-  tradePosition
+  tradePosition,
 }: {
   tradeId: number;
   tradePosition?: number;
 }) {
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
-
-  async function handleDelete() {
-    await removeTrade(tradeId);
-    router.push("/trades");
-  }
 
   const displayNumber = tradePosition ?? tradeId;
 
-  if (showConfirm) {
-    return (
-      <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-        <div className="mx-4 max-w-md border-2 border-[#fb7185] bg-black p-6 sm:p-8">
-          <h3 className="mb-4 text-xl font-bold tracking-tight">
-            DELETE TRADE #{displayNumber}?
-          </h3>
-          <p className="mb-6 text-white/60">
-            This action cannot be undone. The trade will be permanently removed
-            from your journal.
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
-            <button
-              onClick={handleDelete}
-              className="min-h-12 flex-1 border-2 border-[#fb7185] px-6 py-3 text-sm font-medium uppercase tracking-wider text-[#fb7185] transition-colors hover:bg-[#fb7185]/10"
-            >
-              Confirm Delete
-            </button>
-            <button
-              onClick={() => setShowConfirm(false)}
-              className="brutalist-button min-h-12 flex-1"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+  async function handleDelete() {
+    setBusy(true);
+    try {
+      await removeTrade(tradeId);
+      setOpen(false);
+      toast.success(`Trade #${displayNumber} deleted`);
+      router.push("/trades");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <button
-      onClick={() => setShowConfirm(true)}
-      className="min-h-12 w-full border border-[#fb7185] px-6 py-3 text-sm font-medium uppercase tracking-wider text-[#fb7185] transition-colors hover:bg-[#fb7185]/10 sm:w-auto"
-    >
-      Delete Trade
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="btn btn-danger min-h-12 w-full sm:w-auto sm:px-8"
+      >
+        Delete Trade
+      </button>
+
+      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
+        <DrawerContent className="border-t border-hair bg-panel text-ink">
+          <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
+            <span className="spec-label-strong text-loss">Destructive</span>
+            <DrawerTitle className="display-md mt-1 text-lg text-ink">
+              Delete Trade #{displayNumber}?
+            </DrawerTitle>
+            <DrawerDescription className="mt-1 text-sm text-dim">
+              This action cannot be undone. The trade will be permanently removed
+              from your journal.
+            </DrawerDescription>
+          </DrawerHeader>
+
+          <DrawerFooter className="flex-row gap-2.5 px-5 py-4">
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={busy}
+              className="btn btn-solid-danger min-h-12 flex-1 disabled:opacity-40"
+            >
+              {busy ? "Deleting…" : "Confirm Delete"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              disabled={busy}
+              className="btn min-h-12 flex-1 disabled:opacity-40"
+            >
+              Cancel
+            </button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 }

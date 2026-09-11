@@ -5,12 +5,25 @@ import { useRouter } from "next/navigation";
 import type { Trade } from "@/lib/db";
 import { closeTrade } from "@/app/actions";
 import { contractSize } from "@/lib/calc";
+import { toast } from "sonner";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerFooter,
+} from "@/components/ui/drawer";
 
 interface OpenPositionsProps {
   trades: Trade[];
 }
 
 const POLL_MS = 15000;
+
+function pnlClass(n: number | null): string {
+  if (n == null) return "text-dim";
+  return n > 0 ? "text-gain" : n < 0 ? "text-loss" : "text-be";
+}
 
 export default function OpenPositions({ trades }: OpenPositionsProps) {
   const router = useRouter();
@@ -88,125 +101,148 @@ export default function OpenPositions({ trades }: OpenPositionsProps) {
       await closeTrade(closingId, exitPrice);
       setClosingId(null);
       setExitDraft("");
+      toast.success("Position closed", {
+        description: `Exit @ ${exitPrice.toFixed(2)}`,
+      });
       router.refresh();
     } finally {
       setBusy(false);
     }
   }
 
+  const closingTrade = trades.find((t) => t.id === closingId) ?? null;
+
   return (
     <div className="mb-12">
-      <h2 className="mb-4 text-xs uppercase tracking-wider text-white/60">
-        Open Positions
-      </h2>
-      <div className="divide-y divide-white/10 border border-white/20">
+      <div className="mb-4 flex items-center justify-between">
+        <span className="spec-label-strong">Open Positions</span>
+        <span className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-signal" />
+          <span className="spec-label">Live</span>
+        </span>
+      </div>
+
+      <div className="divide-y divide-hair border border-hair bg-panel">
         {trades.map((trade) => {
           const price = prices[trade.symbol];
           const pnl = unrealizedPnl(trade);
           const pnlFormatted =
-            pnl != null ? `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toFixed(2)}` : null;
-          const pnlClass =
-            pnl == null
-              ? ""
-              : pnl > 0
-              ? "text-[#22d3ee]"
-              : pnl < 0
-              ? "text-[#fb7185]"
-              : "";
-          const isClosing = closingId === trade.id;
+            pnl != null
+              ? `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toFixed(2)}`
+              : null;
 
           return (
             <div key={trade.id} className="p-4">
-              <div className="space-y-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 sm:space-y-0">
-                {/* Symbol + live P&L (mobile row), unwrapped into the desktop flex row */}
-                <div className="flex items-center justify-between gap-3 sm:contents">
-                  <div className="flex items-baseline gap-3">
-                    <span className="font-semibold">{trade.symbol}</span>
-                    <span
-                      className={`text-xs tracking-wider ${
-                        trade.direction === "long"
-                          ? "text-[#22d3ee]"
-                          : "text-[#fb7185]"
-                      }`}
-                    >
-                      {trade.direction.toUpperCase()}
-                    </span>
-                  </div>
-                  <div
-                    className={`text-lg font-semibold tabular-nums sm:min-w-24 sm:text-sm ${pnlClass}`}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-baseline gap-2.5">
+                  <span className="font-heading text-lg font-bold tracking-tight">
+                    {trade.symbol}
+                  </span>
+                  <span
+                    className={`stamp ${
+                      trade.direction === "long" ? "text-gain" : "text-loss"
+                    }`}
                   >
-                    {pnlFormatted ?? "—"}
-                  </div>
+                    {trade.direction}
+                  </span>
                 </div>
-
-                <div className="text-sm tabular-nums text-white/60">
-                  Entry ${trade.entry_price.toFixed(2)}
-                  {" · "}
-                  {trade.lot_size ?? "—"} lot
-                </div>
-
-                <div className="text-sm tabular-nums">
-                  {price != null ? (
-                    <span>
-                      Live ${price.toFixed(2)}
-                      {sources[trade.symbol] && (
-                        <span className="ml-1 text-xs text-white/40 sm:inline">
-                          ({sources[trade.symbol]})
-                        </span>
-                      )}
-                    </span>
-                  ) : (
-                    <span className="text-white/40">Live price —</span>
-                  )}
-                </div>
-
-                <div className="sm:ml-auto">
-                  {isClosing ? (
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
-                      <input
-                        type="number"
-                        step="any"
-                        inputMode="decimal"
-                        value={exitDraft}
-                        onChange={(e) => setExitDraft(e.target.value)}
-                        placeholder="Exit price"
-                        className="h-11 w-full border border-white/20 bg-black px-3 text-base tabular-nums text-white focus:border-white/40 focus:outline-none sm:h-auto sm:w-28 sm:px-2 sm:py-1.5 sm:text-sm"
-                        autoFocus
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={confirmClose}
-                          disabled={busy || !exitDraft}
-                          className="min-h-11 flex-1 bg-white px-3 py-1.5 text-xs text-black transition-colors hover:bg-white/80 disabled:opacity-50 sm:min-h-0 sm:flex-none"
-                        >
-                          {busy ? "..." : "CONFIRM"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setClosingId(null)}
-                          disabled={busy}
-                          className="min-h-11 flex-1 border border-white/20 px-3 py-1.5 text-xs text-white/60 transition-colors hover:border-white/40 hover:text-white disabled:opacity-50 sm:min-h-0 sm:flex-none"
-                        >
-                          CANCEL
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => startClose(trade)}
-                      className="min-h-11 w-full border border-white/20 px-3 text-xs tracking-wider transition-colors hover:border-white/40 sm:w-auto"
-                    >
-                      CLOSE AT MARKET
-                    </button>
-                  )}
-                </div>
+                <span
+                  className={`data text-xl font-semibold ${pnlClass(pnl)}`}
+                >
+                  {pnlFormatted ?? "—"}
+                </span>
               </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-dim">
+                <span>
+                  Entry <span className="text-ink">${trade.entry_price.toFixed(2)}</span>
+                </span>
+                <span>
+                  Live{" "}
+                  <span className="text-ink">
+                    {price != null ? `$${price.toFixed(2)}` : "—"}
+                  </span>
+                  {sources[trade.symbol] && (
+                    <span className="ml-1 text-dim/70">({sources[trade.symbol]})</span>
+                  )}
+                </span>
+                <span>
+                  Size <span className="text-ink">{trade.lot_size ?? "—"}</span>
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => startClose(trade)}
+                className="btn mt-3 min-h-10 w-full sm:w-auto sm:px-5"
+              >
+                Close at Market
+              </button>
             </div>
           );
         })}
       </div>
+
+      <Drawer
+        open={closingId != null}
+        onOpenChange={(open) => {
+          if (!open) setClosingId(null);
+        }}
+        showSwipeHandle
+      >
+        <DrawerContent className="border-t border-hair bg-panel text-ink">
+          <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
+            <span className="spec-label-strong">Close Position</span>
+            <DrawerTitle className="display-md mt-1 text-lg text-ink">
+              {closingTrade?.symbol} · {closingTrade?.direction}
+            </DrawerTitle>
+          </DrawerHeader>
+
+          <div className="space-y-4 px-5 py-5">
+            <div className="flex items-center justify-between border border-hair px-3 py-3">
+              <span className="spec-label">Entry</span>
+              <span className="data text-sm">
+                ${closingTrade?.entry_price.toFixed(2)}
+              </span>
+            </div>
+            <div>
+              <label htmlFor="exit" className="spec-label mb-2 block">
+                Exit Price
+              </label>
+              <input
+                id="exit"
+                type="number"
+                step="any"
+                inputMode="decimal"
+                value={exitDraft}
+                onChange={(e) => setExitDraft(e.target.value)}
+                placeholder="0.00"
+                autoFocus
+                className="field text-lg font-medium"
+              />
+            </div>
+          </div>
+
+          <DrawerFooter className="flex-row gap-2.5 border-t border-hair px-5 py-4">
+            <button
+              type="button"
+              onClick={confirmClose}
+              disabled={busy || !exitDraft}
+              className="btn btn-primary min-h-12 flex-1 disabled:opacity-40"
+            >
+              {busy ? "Closing…" : "Confirm"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setClosingId(null)}
+              disabled={busy}
+              className="btn min-h-12 flex-1 disabled:opacity-40"
+            >
+              Cancel
+            </button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

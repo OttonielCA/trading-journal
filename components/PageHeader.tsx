@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { signOut } from "@/app/login/actions";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface PageHeaderProps {
   title: string;
@@ -14,37 +18,85 @@ export default function PageHeader({
   metadata,
   backLink,
 }: PageHeaderProps) {
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    let raf = 0;
+
+    const update = () => {
+      raf = 0;
+      const y = window.scrollY;
+      // Hysteresis: collapse only after clearly scrolling down, and expand
+      // only when back near the top. A single threshold oscillates because
+      // shrinking the header changes the page height mid-scroll.
+      setCompact((prev) => (prev ? y > 8 : y > 72));
+    };
+
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
-    <header className="mb-8 border-b border-white/20 pb-6 sm:mb-12 sm:pb-8">
-      {backLink && (
-        <Link
-          href={backLink.href}
-          className="-ml-2 mb-3 inline-flex items-center gap-2 px-2 py-1.5 text-sm text-white/60 transition-colors hover:text-white active:text-white"
-        >
-          <span aria-hidden>←</span> {backLink.label}
-        </Link>
-      )}
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
-          [{title}]
-        </h1>
-        {metadata && (
-          <div className="pt-1 text-right text-[10px] uppercase tracking-wider text-white/60 sm:text-xs">
-            {metadata}
-          </div>
-        )}
+    <header
+      className="sticky z-30 -mx-4 mb-6 border-b border-hair bg-page/85 px-4 backdrop-blur-xl [overflow-anchor:none] sm:mb-10"
+      style={{ top: "env(safe-area-inset-top)" }}
+    >
+      <div
+        className={`flex items-center justify-between gap-3 transition-all duration-200 ${
+          compact ? "py-2.5" : "pt-4 pb-3"
+        }`}
+      >
+        <div className="min-w-0">
+          {backLink && (
+            <Link
+              href={backLink.href}
+              className={`mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-dim transition-colors hover:text-ink ${
+                compact ? "hidden" : ""
+              }`}
+            >
+              <span aria-hidden>←</span> {backLink.label}
+            </Link>
+          )}
+          <h1
+            className={`display-lg truncate text-ink transition-all duration-200 ${
+              compact ? "text-[15px]" : "text-[30px] sm:text-[44px]"
+            }`}
+          >
+            <span className="text-dim">[</span>
+            {title}
+            <span className="text-dim">]</span>
+          </h1>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {metadata && !compact && (
+            <span className="spec-label hidden text-right sm:block">
+              {metadata}
+            </span>
+          )}
+          <ThemeToggle />
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="flex h-9 items-center border border-hair px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-dim transition-colors hover:border-hair-strong hover:text-ink active:scale-[0.97]"
+            >
+              Exit
+            </button>
+          </form>
+        </div>
       </div>
-      {subtitle && (
-        <p className="mt-2 text-sm text-white/60 sm:mt-3">{subtitle}</p>
+
+      {subtitle && !compact && (
+        <p className="pb-3 text-xs text-dim sm:text-sm">{subtitle}</p>
       )}
-      <form action={signOut} className="mt-2">
-        <button
-          type="submit"
-          className="text-[10px] uppercase tracking-wider text-white/40 transition-colors hover:text-white active:text-white sm:text-xs"
-        >
-          Sign out
-        </button>
-      </form>
     </header>
   );
 }
