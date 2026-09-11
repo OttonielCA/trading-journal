@@ -3,10 +3,6 @@ export function signedMoney(n: number, digits = 2): string {
   return `${sign}$${Math.abs(n).toFixed(digits)}`;
 }
 
-export function absMoney(n: number, digits = 2): string {
-  return `$${Math.abs(n).toFixed(digits)}`;
-}
-
 export function pct(n: number, digits = 1): string {
   return `${(n * 100).toFixed(digits)}%`;
 }

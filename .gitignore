@@ -32,14 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
-# local data & stray files
+# local data backup (kept around until Supabase migration is confirmed)
 trades.db
-install.ps1
-FIXES_APPLIED.md
-
-# design reference images (not app assets)
-/img/
 
 # vercel
 .vercel
