@@ -1,6 +1,7 @@
 export type SpecTheme = "dark" | "paper";
 
 export const THEME_KEY = "tj-theme";
+export const THEME_COOKIE = "tj-theme";
 export const THEME_EVENT = "tj-theme";
 
 export function getTheme(): SpecTheme {
@@ -31,6 +32,12 @@ export function applyTheme(theme: SpecTheme) {
     localStorage.setItem(THEME_KEY, theme);
   } catch {
     // storage unavailable (private mode) — in-memory toggle still works
+  }
+
+  try {
+    document.cookie = `${THEME_COOKIE}=${theme};path=/;max-age=31536000;samesite=lax`;
+  } catch {
+    // cookies unavailable — localStorage still covers persistence
   }
 
   window.dispatchEvent(new Event(THEME_EVENT));

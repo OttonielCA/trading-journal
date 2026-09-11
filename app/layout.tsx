@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Inter, Inter_Tight, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import { THEME_COOKIE } from "@/lib/theme";
 import BottomNav from "@/components/BottomNav";
 import AppToaster from "@/components/Toaster";
 
@@ -44,14 +46,19 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-const themeBoot = `(function(){try{var t=localStorage.getItem("tj-theme");if(t==="paper"){document.documentElement.setAttribute("data-theme","paper");document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
+const themeBoot = `(function(){try{var t=localStorage.getItem("tj-theme");var p=t==="paper";var r=document.documentElement;if(p){r.setAttribute("data-theme","paper");r.classList.remove("dark");r.style.colorScheme="light";}else{r.removeAttribute("data-theme");r.classList.add("dark");r.style.colorScheme="dark";}if(t){document.cookie="tj-theme="+t+";path=/;max-age=31536000;samesite=lax";}var m=document.querySelector('meta[name="theme-color"]');if(m){m.setAttribute("content",p?"#edeae0":"#000000");}}catch(e){}})();`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const cookieStore = await cookies();
+  const isPaper = cookieStore.get(THEME_COOKIE)?.value === "paper";
+
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`dark ${inter.variable} ${interTight.variable} ${plexMono.variable}`}
+      data-theme={isPaper ? "paper" : undefined}
+      style={{ colorScheme: isPaper ? "light" : "dark" }}
+      className={`${isPaper ? "" : "dark"} ${inter.variable} ${interTight.variable} ${plexMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />

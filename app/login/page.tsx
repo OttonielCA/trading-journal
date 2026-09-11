@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signIn } from "./actions";
 import SubmitButton from "@/components/SubmitButton";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default async function LoginPage({
   searchParams,
@@ -13,9 +14,12 @@ export default async function LoginPage({
     <div className="relative flex min-h-screen flex-col justify-between bg-page px-5 py-10 text-ink">
       <div className="flex items-center justify-between">
         <span className="spec-label">Trading Journal</span>
-        <span className="spec-label">
-          {new Date().getFullYear()} · Secure
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="spec-label">
+            {new Date().getFullYear()} · Secure
+          </span>
+          <ThemeToggle />
+        </div>
       </div>
 
       <div className="mx-auto w-full max-w-md">
