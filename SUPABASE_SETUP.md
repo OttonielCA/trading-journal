@@ -18,10 +18,38 @@ email + password login. Follow these steps in order.
 
 ## 3. Create your login user
 
+> **New installs:** you can skip this and just use the app's **Create account**
+> link on `/login` — signup is self-serve now and requires email confirmation
+> (see step 3b).
+
 1. **Authentication → Users → Add user → Create new user**.
 2. Enter your email + password and enable **Auto Confirm User**.
 3. (Optional) Under **Authentication → Sign In / Providers → Email**, you can
    disable "Confirm email" — this app only uses direct password sign-in.
+
+## 3b. Enable email confirmation (signup)
+
+1. **Authentication → Sign In / Providers → Email**: ensure **Confirm email**
+   is **enabled**.
+2. **Authentication → URL Configuration → Redirect URLs**: add
+   `http://localhost:3000/auth/callback` and your deployed
+   `https://your-app.vercel.app/auth/callback`.
+3. Set **Site URL** to your deployed URL (or `http://localhost:3000` locally).
+4. The signup form sends new users a confirmation email; the link lands on
+   `/auth/callback`, which exchanges the code for a session.
+
+## 3c. Scope trades to users (upgrading an existing project)
+
+If you already had a `trades` table before multi-user support, run the
+migration **before** deploying this version — the app now filters every query
+by `user_id`:
+
+1. **SQL Editor → New query** and run `scripts/migrations/0001_add_user_id.sql`.
+2. The migration adds `user_id`, assigns existing rows to the oldest account,
+   and adds a `(user_id, entry_time)` index.
+3. If you have more than one account and need a different owner, follow the
+   comment at the top of that file.
+
 
 ## 4. Fill in `.env.local`
 
@@ -40,7 +68,8 @@ npm run migrate:supabase
 ```
 
 This reads the local `trades.db` and inserts every row into Supabase
-(re-running is safe — rows with the same id are skipped). Keep `trades.db`
+(re-running is safe — rows with the same id are skipped). Rows are assigned to
+`OWNER_USER_ID` if set, otherwise to the oldest auth user. Keep `trades.db`
 around as a backup until you've confirmed everything looks right in the
 **Table Editor**.
 

@@ -1,11 +1,13 @@
+import Link from "next/link";
 import { signIn } from "./actions";
+import SubmitButton from "@/components/SubmitButton";
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; message?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, message } = await searchParams;
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between bg-page px-5 py-10 text-ink">
@@ -29,6 +31,12 @@ export default async function LoginPage({
         {error && (
           <div className="mt-6 border border-loss px-4 py-3 font-mono text-xs uppercase tracking-[0.1em] text-loss">
             {error}
+          </div>
+        )}
+
+        {message && (
+          <div className="mt-6 border border-hair-strong px-4 py-3 font-mono text-xs uppercase tracking-[0.1em] text-ink">
+            {message}
           </div>
         )}
 
@@ -61,13 +69,15 @@ export default async function LoginPage({
               placeholder="••••••••"
             />
           </div>
-          <button
-            type="submit"
-            className="btn btn-primary min-h-12 w-full"
-          >
-            Sign In
-          </button>
+          <SubmitButton pendingText="Signing in…">Sign In</SubmitButton>
         </form>
+
+        <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+          New here?{" "}
+          <Link href="/signup" className="text-ink underline underline-offset-4">
+            Create an account
+          </Link>
+        </p>
       </div>
 
       <div className="mx-auto w-full max-w-md border-t border-hair pt-4">

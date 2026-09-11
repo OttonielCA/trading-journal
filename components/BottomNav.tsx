@@ -1,17 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "@/app/login/actions";
-import { BookOpen, List, LogOut, Plus } from "lucide-react";
+import QuickLogDrawer from "@/components/QuickLogDrawer";
+import { BarChart3, BookOpen, List, LogOut, Plus } from "lucide-react";
 
 const itemBase =
   "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors";
 
 export default function BottomNav() {
+  const [quickLogOpen, setQuickLogOpen] = useState(false);
   const pathname = usePathname();
   const tradesActive = pathname === "/trades" || pathname.startsWith("/trades/");
   const journalActive = pathname === "/";
+  const analyticsActive =
+    pathname === "/analytics" || pathname.startsWith("/analytics/");
 
   return (
     <nav
@@ -19,7 +24,7 @@ export default function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-hair bg-page/90 backdrop-blur-xl sm:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="grid grid-cols-4 items-stretch">
+      <div className="grid grid-cols-5 items-stretch">
         <Link
           href="/"
           className={`${itemBase} ${journalActive ? "text-ink" : "text-dim"}`}
@@ -29,13 +34,6 @@ export default function BottomNav() {
           )}
           <BookOpen className="h-5 w-5" strokeWidth={1.5} />
           Journal
-        </Link>
-
-        <Link href="/#log" className={`${itemBase} text-ink`} aria-label="Log trade">
-          <span className="flex h-11 w-11 -translate-y-3 items-center justify-center rounded-full bg-ink text-page shadow-[0_6px_20px_rgba(0,0,0,0.45)] active:scale-95 transition-transform">
-            <Plus className="h-5 w-5" strokeWidth={2.25} />
-          </span>
-          <span className="-mt-2.5">Log</span>
         </Link>
 
         <Link
@@ -49,6 +47,29 @@ export default function BottomNav() {
           Trades
         </Link>
 
+        <button
+          type="button"
+          onClick={() => setQuickLogOpen(true)}
+          className={`${itemBase} text-ink`}
+          aria-label="Log trade"
+        >
+          <span className="flex h-11 w-11 -translate-y-3 items-center justify-center rounded-full bg-ink text-page shadow-[0_6px_20px_rgba(0,0,0,0.45)] active:scale-95 transition-transform">
+            <Plus className="h-5 w-5" strokeWidth={2.25} />
+          </span>
+          <span className="-mt-2.5">Log</span>
+        </button>
+
+        <Link
+          href="/analytics"
+          className={`${itemBase} ${analyticsActive ? "text-ink" : "text-dim"}`}
+        >
+          {analyticsActive && (
+            <span className="absolute inset-x-5 top-0 h-px bg-ink" aria-hidden />
+          )}
+          <BarChart3 className="h-5 w-5" strokeWidth={1.5} />
+          Analytics
+        </Link>
+
         <form action={signOut} className="contents">
           <button type="submit" className={`${itemBase} text-dim`}>
             <LogOut className="h-5 w-5" strokeWidth={1.5} />
@@ -56,6 +77,8 @@ export default function BottomNav() {
           </button>
         </form>
       </div>
+
+      <QuickLogDrawer open={quickLogOpen} onOpenChange={setQuickLogOpen} />
     </nav>
   );
 }

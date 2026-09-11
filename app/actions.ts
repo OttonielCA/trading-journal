@@ -6,6 +6,7 @@ import {
   getTradeById,
   updateTrade,
   deleteTrade,
+  getRecentSymbols,
   type Trade,
 } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
@@ -84,21 +85,22 @@ function buildTrade(formData: FormData): BuiltTrade | { error: string } {
 }
 
 export async function addTrade(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const trade = buildTrade(formData);
   if ("error" in trade) return;
 
-  await createTrade({
+  await createTrade(user.id, {
     ...trade,
     entry_time: Math.floor(Date.now() / 1000),
     exit_time: trade.exit_price != null ? Math.floor(Date.now() / 1000) : null,
   });
   revalidatePath("/");
   revalidatePath("/trades");
+  revalidatePath("/analytics");
 }
 
 export async function editTrade(id: number, formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const trade = buildTrade(formData);
   if ("error" in trade) return;
 
@@ -106,7 +108,7 @@ export async function editTrade(id: number, formData: FormData) {
     ? Math.floor(new Date(formData.get("entry_time") as string).getTime() / 1000)
     : Math.floor(Date.now() / 1000);
 
-  await updateTrade(id, {
+  await updateTrade(user.id, id, {
     ...trade,
     entry_time: entryTime,
     exit_time: trade.exit_price != null ? entryTime : null,
@@ -114,6 +116,7 @@ export async function editTrade(id: number, formData: FormData) {
 
   revalidatePath("/");
   revalidatePath("/trades");
+  revalidatePath("/analytics");
   revalidatePath(`/trades/${id}`);
 }
 
@@ -123,8 +126,8 @@ export async function editTrade(id: number, formData: FormData) {
  * from the live price API but user-confirmed.
  */
 export async function closeTrade(id: number, exitPrice: number) {
-  await requireUser();
-  const trade = await getTradeById(id);
+  const user = await requireUser();
+  const trade = await getTradeById(user.id, id);
   if (!trade || trade.exit_price != null) return;
   if (!Number.isFinite(exitPrice) || exitPrice <= 0) return;
 
@@ -138,7 +141,7 @@ export async function closeTrade(id: number, exitPrice: number) {
     risk_percent: trade.risk_percent,
   });
 
-  await updateTrade(id, {
+  await updateTrade(user.id, id, {
     exit_price: exitPrice,
     exit_time: Math.floor(Date.now() / 1000),
     pnl: metrics.pnl,
@@ -148,12 +151,20 @@ export async function closeTrade(id: number, exitPrice: number) {
 
   revalidatePath("/");
   revalidatePath("/trades");
+  revalidatePath("/analytics");
   revalidatePath(`/trades/${id}`);
 }
 
 export async function removeTrade(id: number) {
-  await requireUser();
-  await deleteTrade(id);
+  const user = await requireUser();
+  await deleteTrade(user.id, id);
   revalidatePath("/");
   revalidatePath("/trades");
+  revalidatePath("/analytics");
+}
+
+/** Recent symbols for the mobile quick-log drawer's autocomplete. */
+export async function fetchRecentSymbols() {
+  const user = await requireUser();
+  return getRecentSymbols(user.id, 5);
 }

@@ -1,0 +1,70 @@
+export function signedMoney(n: number, digits = 2): string {
+  const sign = n > 0 ? "+" : n < 0 ? "-" : "";
+  return `${sign}$${Math.abs(n).toFixed(digits)}`;
+}
+
+export function absMoney(n: number, digits = 2): string {
+  return `$${Math.abs(n).toFixed(digits)}`;
+}
+
+export function pct(n: number, digits = 1): string {
+  return `${(n * 100).toFixed(digits)}%`;
+}
+
+export function pnlColor(n: number | null | undefined): string {
+  if (n == null) return "text-dim";
+  return n > 0 ? "text-gain" : n < 0 ? "text-loss" : "text-be";
+}
+
+export function formatR(r: number | null, digits = 2): string {
+  if (r == null) return "—";
+  return `${r > 0 ? "+" : ""}${r.toFixed(digits)}R`;
+}
+
+export function formatFactor(f: number | null): string {
+  return f == null ? "—" : f.toFixed(2);
+}
+
+export function formatDuration(ms: number | null): string {
+  if (ms == null) return "—";
+  const minutes = ms / 60000;
+  if (minutes < 60) return `${minutes.toFixed(0)}m`;
+  const hours = minutes / 60;
+  if (hours < 24) return `${hours.toFixed(1)}h`;
+  return `${(hours / 24).toFixed(1)}d`;
+}
+
+const MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "YYYY-MM-DD" -> "Sep 7, 2026" */
+export function formatDayLabel(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return `${MONTHS_SHORT[(m || 1) - 1]} ${d}, ${y}`;
+}
+
+/** "YYYY-MM-DD" -> "Fri" */
+export function formatDayWeekday(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return WEEKDAYS_SHORT[new Date(y, (m || 1) - 1, d || 1).getDay()];
+}
+
+/** "YYYY-MM" -> "Sep 2026" */
+export function formatMonthLabel(year: number, month: number): string {
+  return `${MONTHS_SHORT[month]} ${year}`;
+}
+

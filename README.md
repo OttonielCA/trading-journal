@@ -6,8 +6,9 @@ Minimal friction trade logging built with Next.js.
 
 - **Instant capture**: Homepage = trade entry form
 - **Smart defaults**: Autofill from recent trades, optional fields collapsed by default
-- **Supabase (Postgres) + auth**: Persistent cloud storage behind a login
+- **Supabase (Postgres) + auth**: Persistent cloud storage behind a login, with self-serve signup + email confirmation
 - **Real-time stats**: Win rate, P&L, avg win/loss
+- **Analytics**: Equity curve, drawdown, profit factor, expectancy, R-multiple distribution, daily P&L heatmap, and performance breakdowns by symbol/setup/session/emotion
 - **Premium dark UI**: Pure black base, liquid-glass components, Inter typography
 
 ## Tech Stack

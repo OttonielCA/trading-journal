@@ -1,4 +1,5 @@
 import { Progress } from "@/components/ui/progress";
+import StatsReel, { type StatMetric } from "@/components/StatsReel";
 
 interface Stats {
   total_trades: number;
@@ -23,28 +24,6 @@ function money(n: number): string {
 
 function pnlClass(n: number): string {
   return n > 0 ? "text-gain" : n < 0 ? "text-loss" : "text-be";
-}
-
-function Metric({
-  label,
-  value,
-  className = "",
-  sub,
-}: {
-  label: string;
-  value: string;
-  className?: string;
-  sub?: string;
-}) {
-  return (
-    <div className="min-w-[46%] shrink-0 border border-hair bg-panel px-3.5 py-3.5 sm:min-w-0 sm:shrink-0">
-      <div className="spec-label">{label}</div>
-      <div className={`data mt-2 text-xl font-semibold ${className}`}>
-        {value}
-      </div>
-      {sub && <div className="mt-1 font-mono text-[10px] text-dim">{sub}</div>}
-    </div>
-  );
 }
 
 export default function StatsBar({
@@ -74,27 +53,66 @@ export default function StatsBar({
       : "0.00";
 
   if (mode === "horizontal") {
+    const metrics: StatMetric[] = [
+      {
+        key: "total-pnl",
+        label: "Total P&L",
+        value: money(totalPnl),
+        valueClass: pnlClass(totalPnl),
+      },
+      {
+        key: "win-rate",
+        label: "Win Rate",
+        value: `${winRateLabel}%`,
+        sub: `${stats.winning_trades}/${stats.total_trades} · ${breakEvenTrades} BE`,
+      },
+      {
+        key: "avg-win",
+        label: "Avg Win",
+        value: `$${avgWin}`,
+        valueClass: "text-gain",
+      },
+      {
+        key: "avg-loss",
+        label: "Avg Loss",
+        value: `-$${avgLossAbs}`,
+        valueClass: "text-loss",
+      },
+    ];
+
     return (
-      <div className="border-y border-hair py-4">
-        <div className="no-scrollbar flex gap-3 overflow-x-auto sm:grid sm:grid-cols-4">
-          <Metric
-            label="Total P&L"
-            value={money(totalPnl)}
-            className={pnlClass(totalPnl)}
-          />
-          <Metric
-            label="Win Rate"
-            value={`${winRateLabel}%`}
-            sub={`${stats.winning_trades}/${stats.total_trades} · ${breakEvenTrades} BE`}
-          />
-          <Metric label="Avg Win" value={`$${avgWin}`} className="text-gain" />
-          <Metric
-            label="Avg Loss"
-            value={`-$${avgLossAbs}`}
-            className="text-loss"
-          />
+      <>
+        <div className="hidden border-y border-hair py-4 sm:block">
+          <div className="mb-3">
+            <span className="spec-label">Performance</span>
+          </div>
+          <div className="grid grid-cols-4 gap-3">
+            {metrics.map((m) => (
+              <div
+                key={m.key}
+                className="flex h-full flex-col border border-hair bg-panel px-3.5 py-3.5"
+              >
+                <div className="spec-label">{m.label}</div>
+                <div
+                  className={`data mt-2 text-xl font-semibold ${
+                    m.valueClass ?? ""
+                  }`}
+                >
+                  {m.value}
+                </div>
+                {m.sub && (
+                  <div className="mt-auto pt-2 font-mono text-[10px] text-dim">
+                    {m.sub}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+        <div className="sm:hidden">
+          <StatsReel metrics={metrics} />
+        </div>
+      </>
     );
   }
 

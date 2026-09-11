@@ -156,6 +156,8 @@
   html {
     -webkit-tap-highlight-color: transparent;
     font-family: var(--font-sans);
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: none;
   }
 
   body {
@@ -413,6 +415,19 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  @media (max-width: 639.98px) {
+    html,
+    body {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   /* Subtle film grain — one cheap data-URI layer */

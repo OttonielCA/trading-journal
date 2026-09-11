@@ -5,6 +5,9 @@ import postgres from "postgres";
  * build without env vars. Uses the Supabase transaction pooler, so prepared
  * statements are disabled. Unix timestamps are stored as double precision
  * (unix seconds) to match the JS-number contract the rest of the app uses.
+ *
+ * Every read/write is scoped by `user_id`: the connection runs as the postgres
+ * role and bypasses RLS, so this scoping IS the authorization boundary.
  */
 let _sql: postgres.Sql | null = null;
 
@@ -26,6 +29,7 @@ function db(): postgres.Sql {
 
 export interface Trade {
   id?: number;
+  user_id?: string;
   symbol: string;
   direction: "long" | "short";
   entry_price: number;
@@ -53,17 +57,17 @@ export interface Trade {
   created_at?: number;
 }
 
-export async function createTrade(trade: Trade) {
+export async function createTrade(userId: string, trade: Trade) {
   const [row] = await db()`
     INSERT INTO trades (
-      symbol, direction, entry_price, exit_price, position_size, lot_size,
-      stop_loss_price, take_profit_price, risk_percent, risk_amount,
+      user_id, symbol, direction, entry_price, exit_price, position_size,
+      lot_size, stop_loss_price, take_profit_price, risk_percent, risk_amount,
       entry_time, exit_time, notes, tags, pnl, timeframe, session,
       setup_type, emotional_state, followed_plan, risk_reward_ratio,
       r_multiple, pips, chart_url
     )
     VALUES (
-      ${trade.symbol}, ${trade.direction}, ${trade.entry_price},
+      ${userId}, ${trade.symbol}, ${trade.direction}, ${trade.entry_price},
       ${trade.exit_price ?? null}, ${trade.position_size ?? null},
       ${trade.lot_size ?? null}, ${trade.stop_loss_price ?? null},
       ${trade.take_profit_price ?? null}, ${trade.risk_percent ?? null},
@@ -81,40 +85,52 @@ export async function createTrade(trade: Trade) {
   return row.id as number;
 }
 
-export async function getTrades(limit = 50) {
+export async function getTrades(userId: string, limit = 50) {
   return await db()<Trade[]>`
     SELECT * FROM trades
+    WHERE user_id = ${userId}
     ORDER BY entry_time DESC
     LIMIT ${limit}
   `;
 }
 
-export async function getTradeById(id: number) {
+export async function getTradeById(userId: string, id: number) {
   const rows = await db()<Trade[]>`
-    SELECT * FROM trades WHERE id = ${id}
+    SELECT * FROM trades WHERE id = ${id} AND user_id = ${userId}
   `;
   return rows[0] ?? undefined;
 }
 
-export async function updateTrade(id: number, trade: Partial<Trade>) {
+export async function updateTrade(
+  userId: string,
+  id: number,
+  trade: Partial<Trade>
+) {
   const updates: Record<string, string | number | null> = {};
   for (const [key, value] of Object.entries(trade)) {
-    if (key === "id" || key === "created_at" || value === undefined) continue;
+    if (
+      key === "id" ||
+      key === "created_at" ||
+      key === "user_id" ||
+      value === undefined
+    )
+      continue;
     updates[key] = value as string | number | null;
   }
   if (Object.keys(updates).length === 0) return;
 
-  await db()`update trades set ${db()(updates)} where id = ${id}`;
+  await db()`update trades set ${db()(updates)} where id = ${id} and user_id = ${userId}`;
 }
 
-export async function deleteTrade(id: number) {
-  await db()`DELETE FROM trades WHERE id = ${id}`;
+export async function deleteTrade(userId: string, id: number) {
+  await db()`DELETE FROM trades WHERE id = ${id} AND user_id = ${userId}`;
 }
 
-export async function getRecentSymbols(limit = 10) {
+export async function getRecentSymbols(userId: string, limit = 10) {
   const rows = await db()<{ symbol: string }[]>`
     SELECT symbol
     FROM trades
+    WHERE user_id = ${userId}
     GROUP BY symbol
     ORDER BY MAX(entry_time) DESC
     LIMIT ${limit}
@@ -122,29 +138,45 @@ export async function getRecentSymbols(limit = 10) {
   return rows.map((row) => row.symbol);
 }
 
-export async function getTradePosition(tradeId: number): Promise<number> {
-  // Get the trade's entry_time
-  const trade = await getTradeById(tradeId);
+/** 1-based position of a trade within the user's journal, by entry time. */
+export async function getTradePosition(
+  userId: string,
+  tradeId: number
+): Promise<number> {
+  const trade = await getTradeById(userId, tradeId);
   if (!trade) return 0;
 
-  // Count trades with entry_time <= this trade's entry_time
   const [result] = await db()`
     SELECT COUNT(*)::int AS position
     FROM trades
-    WHERE entry_time <= ${trade.entry_time}
+    WHERE user_id = ${userId} AND entry_time <= ${trade.entry_time}
   `;
   return result.position as number;
 }
 
-export async function getOpenTrades() {
+export async function getOpenTrades(userId: string) {
   return await db()<Trade[]>`
     SELECT * FROM trades
-    WHERE exit_price IS NULL
+    WHERE user_id = ${userId} AND exit_price IS NULL
     ORDER BY entry_time DESC
   `;
 }
 
-export async function getStatsSince(cutoff: number) {
+/**
+ * Closed trades for analytics, oldest first so callers can build an equity
+ * curve directly. Capped so a runaway account can't ship the whole table to
+ * the browser; revisit with server-side aggregation at scale.
+ */
+export async function getClosedTrades(userId: string, limit = 5000) {
+  return await db()<Trade[]>`
+    SELECT * FROM trades
+    WHERE user_id = ${userId} AND pnl IS NOT NULL
+    ORDER BY COALESCE(exit_time, entry_time) ASC
+    LIMIT ${limit}
+  `;
+}
+
+export async function getStatsSince(userId: string, cutoff: number) {
   const [stats] = await db()`
     SELECT
       COUNT(*)::int AS total_trades,
@@ -155,7 +187,7 @@ export async function getStatsSince(cutoff: number) {
       COALESCE(SUM(CASE WHEN pnl < 0 THEN 1 ELSE 0 END), 0)::int AS losing_trades,
       COALESCE(SUM(pnl), 0)::float8 AS total_pnl
     FROM trades
-    WHERE entry_time >= ${cutoff} AND pnl IS NOT NULL
+    WHERE user_id = ${userId} AND entry_time >= ${cutoff} AND pnl IS NOT NULL
   `;
 
   return stats as unknown as {
@@ -169,14 +201,14 @@ export async function getStatsSince(cutoff: number) {
   };
 }
 
-export async function getStats(days = 30) {
+export async function getStats(userId: string, days = 30) {
   const cutoff = Math.floor(Date.now() / 1000) - days * 24 * 60 * 60;
-  return getStatsSince(cutoff);
+  return getStatsSince(userId, cutoff);
 }
 
 /** Closed-trade stats for the current calendar day (local time). */
-export async function getTodayStats() {
+export async function getTodayStats(userId: string) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
-  return getStatsSince(Math.floor(startOfDay.getTime() / 1000));
+  return getStatsSince(userId, Math.floor(startOfDay.getTime() / 1000));
 }

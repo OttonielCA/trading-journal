@@ -1,4 +1,5 @@
 import { getTradeById, getTradePosition } from "@/lib/db";
+import { requireUser } from "@/lib/supabase/server";
 import ChartPreview from "@/components/ChartPreview";
 import { notFound } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
@@ -60,10 +61,11 @@ export default async function TradeDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const trade = await getTradeById(parseInt(id));
+  const user = await requireUser();
+  const trade = await getTradeById(user.id, parseInt(id));
   if (!trade) notFound();
 
-  const tradePosition = await getTradePosition(parseInt(id));
+  const tradePosition = await getTradePosition(user.id, parseInt(id));
   const outcome = getTradeOutcome(trade);
   const dateStr = formatTradeDateTimeLong(trade.entry_time);
   const exitDate = trade.exit_time
@@ -89,7 +91,6 @@ export default async function TradeDetailPage({
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
         <PageHeader
           title={`TRADE #${tradePosition}`}
-          metadata={`${trade.symbol} · ${trade.direction.toUpperCase()}`}
           backLink={{ href: "/trades", label: "All Trades" }}
         />
 

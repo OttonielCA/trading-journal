@@ -2,6 +2,9 @@
  * One-time migration: copies every row from the local SQLite trades.db into
  * Supabase (Postgres). Requires POSTGRES_URL in .env.local.
  *
+ * Rows must belong to a user now. Set OWNER_USER_ID to that account's UUID,
+ * or leave it unset to assign the rows to the oldest auth user automatically.
+ *
  * Run with:  npm run migrate:supabase
  */
 import path from "node:path";
@@ -65,8 +68,25 @@ const sql = postgres(POSTGRES_URL, {
 });
 
 try {
+  let ownerUserId = process.env.OWNER_USER_ID;
+  if (!ownerUserId) {
+    const [oldest] = await sql`
+      SELECT id FROM auth.users ORDER BY created_at ASC LIMIT 1
+    `;
+    ownerUserId = oldest?.id;
+  }
+  if (!ownerUserId) {
+    throw new Error(
+      "No owner found. Set OWNER_USER_ID (the account UUID) and re-run."
+    );
+  }
+  console.log(`Assigning migrated trades to user ${ownerUserId}`);
+
+  const insertColumns = ["user_id", ...COLUMNS];
+  const insertRows = rows.map((row) => ({ user_id: ownerUserId, ...row }));
+
   const result = await sql`
-    insert into trades ${sql(rows, ...COLUMNS)}
+    insert into trades ${sql(insertRows, ...insertColumns)}
     ON CONFLICT (id) DO NOTHING
   `;
   console.log(`Inserted ${result.count} trades into Supabase.`);

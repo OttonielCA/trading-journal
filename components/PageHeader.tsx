@@ -1,24 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOut } from "@/app/login/actions";
 import ThemeToggle from "@/components/ThemeToggle";
+import LocalClock from "@/components/LocalClock";
 
 interface PageHeaderProps {
   title: string;
-  subtitle?: string;
-  metadata?: string;
   backLink?: { href: string; label: string };
 }
 
-export default function PageHeader({
-  title,
-  subtitle,
-  metadata,
-  backLink,
-}: PageHeaderProps) {
+export default function PageHeader({ title, backLink }: PageHeaderProps) {
   const [compact, setCompact] = useState(false);
+  const pathname = usePathname();
+
+  const navLinks = [
+    { href: "/", label: "Journal" },
+    { href: "/trades", label: "Trades" },
+    { href: "/analytics", label: "Analytics" },
+  ];
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   useEffect(() => {
     let raf = 0;
@@ -79,11 +83,21 @@ export default function PageHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {metadata && !compact && (
-            <span className="spec-label hidden text-right sm:block">
-              {metadata}
-            </span>
-          )}
+          <nav className="mr-1 hidden items-center gap-3 sm:flex">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                  isActive(link.href)
+                    ? "text-ink"
+                    : "text-dim hover:text-ink"
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
           <ThemeToggle />
           <form action={signOut}>
             <button
@@ -96,8 +110,10 @@ export default function PageHeader({
         </div>
       </div>
 
-      {subtitle && !compact && (
-        <p className="pb-3 text-xs text-dim sm:text-sm">{subtitle}</p>
+      {!compact && (
+        <div className="pb-3">
+          <LocalClock />
+        </div>
       )}
     </header>
   );

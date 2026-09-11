@@ -1,4 +1,5 @@
 import { getTrades, getStats } from "@/lib/db";
+import { requireUser } from "@/lib/supabase/server";
 import TradeList from "@/components/TradeList";
 import StatsBar from "@/components/StatsBar";
 import PageHeader from "@/components/PageHeader";
@@ -6,21 +7,14 @@ import PageHeader from "@/components/PageHeader";
 export const dynamic = "force-dynamic";
 
 export default async function TradesPage() {
-  const trades = await getTrades(100);
-  const stats = await getStats(30);
-
-  const metadata = `${new Date()
-    .toLocaleDateString("en-US", { month: "long", year: "numeric" })
-    .toUpperCase()} • 30D`;
+  const user = await requireUser();
+  const trades = await getTrades(user.id, 100);
+  const stats = await getStats(user.id, 30);
 
   return (
     <div className="min-h-screen bg-page text-ink">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
-        <PageHeader
-          title="ALL TRADES"
-          metadata={metadata}
-          backLink={{ href: "/", label: "Journal" }}
-        />
+        <PageHeader title="ALL TRADES" />
 
         <StatsBar stats={stats} mode="horizontal" />
 
