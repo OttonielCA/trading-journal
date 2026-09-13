@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { signOut } from "@/app/login/actions";
 import ThemeToggle from "@/components/ThemeToggle";
 import LocalClock from "@/components/LocalClock";
+import ProfileMenu from "@/components/ProfileMenu";
 
 interface PageHeaderProps {
   title: string;
@@ -109,14 +109,7 @@ export default function PageHeader({ title, backLink, brand }: PageHeaderProps) 
             ))}
           </nav>
           <ThemeToggle />
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="flex h-9 items-center border border-hair px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-dim transition-colors hover:border-hair-strong hover:text-ink active:scale-[0.97]"
-            >
-              Exit
-            </button>
-          </form>
+          <ProfileMenu variant="header" className="hidden sm:flex" />
         </div>
       </div>
 

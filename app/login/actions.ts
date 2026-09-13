@@ -61,6 +61,13 @@ export async function signUp(formData: FormData) {
   );
 }
 
+export async function getAccountProfile() {
+  const {
+    data: { user },
+  } = await createSupabaseServerClient().auth.getUser();
+  return { email: user?.email ?? null };
+}
+
 export async function signOut() {
   const supabase = createSupabaseServerClient();
   await supabase.auth.signOut();

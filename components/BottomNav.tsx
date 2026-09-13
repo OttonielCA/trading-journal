@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "@/app/login/actions";
 import QuickLogDrawer from "@/components/QuickLogDrawer";
-import { BarChart3, BookOpen, List, LogOut, Plus } from "lucide-react";
+import ProfileMenu from "@/components/ProfileMenu";
+import { BarChart3, BookOpen, List, Plus } from "lucide-react";
 
 const itemBase =
   "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors";
@@ -81,12 +81,7 @@ export default function BottomNav() {
           Analytics
         </Link>
 
-        <form action={signOut} className="contents">
-          <button type="submit" className={`${itemBase} text-dim`}>
-            <LogOut className="h-5 w-5" strokeWidth={1.5} />
-            Sign out
-          </button>
-        </form>
+        <ProfileMenu variant="dock" />
       </div>
 
       <QuickLogDrawer open={quickLogOpen} onOpenChange={setQuickLogOpen} />

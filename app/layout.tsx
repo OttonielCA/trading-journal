@@ -5,6 +5,8 @@ import "./globals.css";
 import { THEME_COOKIE } from "@/lib/theme";
 import BottomNav from "@/components/BottomNav";
 import AppToaster from "@/components/Toaster";
+import PwaInstallPrompt from "@/components/PwaInstallPrompt";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 const geistMono = Geist_Mono({
   subsets: ["latin"],
@@ -51,8 +53,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="grain">
         {children}
+        <PwaInstallPrompt />
         <BottomNav />
         <AppToaster />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
