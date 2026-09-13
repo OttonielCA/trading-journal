@@ -360,6 +360,32 @@
     border-color: var(--ink);
   }
 
+  /* Temporal inputs (date / time / datetime-local) on iOS Safari miscalculate
+     width: 100% when the host element has horizontal padding, overflowing the
+     container. Move the inset into the shadow edit area instead.
+     @see https://bugs.webkit.org/show_bug.cgi?id=301648 */
+  .field[type="date"],
+  .field[type="time"],
+  .field[type="datetime-local"] {
+    min-width: 0;
+    max-width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .field[type="date"]::-webkit-datetime-edit,
+  .field[type="time"]::-webkit-datetime-edit,
+  .field[type="datetime-local"]::-webkit-datetime-edit {
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+
+  .field[type="date"]::-webkit-calendar-picker-indicator,
+  .field[type="time"]::-webkit-calendar-picker-indicator,
+  .field[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    margin-right: 0.5rem;
+  }
+
   .field-select {
     appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%),
