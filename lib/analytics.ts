@@ -33,9 +33,16 @@ export const BREAKDOWN_DIMENSIONS: {
   { value: "hour", label: "Hour" },
 ];
 
-export type TimeRange = "7D" | "30D" | "90D" | "YTD" | "ALL";
+export type TimeRange = "1D" | "7D" | "30D" | "90D" | "YTD" | "ALL";
 
-export const TIME_RANGES: TimeRange[] = ["7D", "30D", "90D", "YTD", "ALL"];
+export const TIME_RANGES: TimeRange[] = [
+  "1D",
+  "7D",
+  "30D",
+  "90D",
+  "YTD",
+  "ALL",
+];
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -157,12 +164,17 @@ function mean(values: number[]): number | null {
   return sum / values.length;
 }
 
-/** Unix-seconds cutoff for a range, or null for ALL. YTD uses local Jan 1. */
+/** Unix-seconds cutoff for a range, or null for ALL. YTD/1D use local boundaries. */
 export function rangeCutoff(
   range: TimeRange,
   now: Date = new Date()
 ): number | null {
   if (range === "ALL") return null;
+  if (range === "1D") {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    return Math.floor(start.getTime() / 1000);
+  }
   if (range === "YTD") {
     const start = new Date(now);
     start.setMonth(0, 1);
