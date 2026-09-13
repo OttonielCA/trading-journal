@@ -17,9 +17,9 @@ export default async function TradesPage() {
   const stats = await getStats(user.id, 30);
 
   return (
-    <div className="min-h-screen bg-page text-ink">
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
-        <PageHeader title="ALL TRADES" />
+    <div className="min-h-dvh bg-page text-ink">
+      <div className="mx-auto max-w-5xl px-4 pb-6 sm:pb-8 xl:max-w-6xl 2xl:max-w-7xl">
+        <PageHeader title="TRADES" />
 
         <StatsBar stats={stats} mode="horizontal" />
 

@@ -1,4 +1,4 @@
--- Trading Journal schema for Supabase (Postgres).
+-- chrt schema for Supabase (Postgres).
 -- Run in Supabase Dashboard -> SQL Editor -> New query.
 
 CREATE TABLE IF NOT EXISTS public.trades (

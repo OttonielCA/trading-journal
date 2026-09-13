@@ -10,9 +10,11 @@ import LocalClock from "@/components/LocalClock";
 interface PageHeaderProps {
   title: string;
   backLink?: { href: string; label: string };
+  /** Render the title as the lowercase brand wordmark instead of a spec title. */
+  brand?: boolean;
 }
 
-export default function PageHeader({ title, backLink }: PageHeaderProps) {
+export default function PageHeader({ title, backLink, brand }: PageHeaderProps) {
   const [compact, setCompact] = useState(false);
   const pathname = usePathname();
 
@@ -50,7 +52,7 @@ export default function PageHeader({ title, backLink }: PageHeaderProps) {
 
   return (
     <header
-      className="sticky top-0 z-30 -mx-4 mb-6 border-b border-hair bg-page/85 px-4 backdrop-blur-xl [overflow-anchor:none] sm:mb-10"
+      className="sticky top-0 z-30 -mx-4 mb-6 border-b border-hair px-4 [overflow-anchor:none] [will-change:transform] before:absolute before:inset-0 before:-z-10 before:content-[''] before:bg-page/85 before:backdrop-blur-xl sm:mb-10"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div
@@ -70,7 +72,7 @@ export default function PageHeader({ title, backLink }: PageHeaderProps) {
             </Link>
           )}
           <h1
-            className={`display-lg text-ink transition-all duration-200 ${
+            className={`${brand ? "wordmark" : "display-lg"} lowercase text-ink transition-all duration-200 ${
               compact
                 ? "text-[15px]"
                 : "text-[clamp(17px,calc(10vw_-_14px),30px)] sm:text-[44px]"

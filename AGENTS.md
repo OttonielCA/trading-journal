@@ -7,3 +7,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Brand: chrt
+
+- The name is **chrt** (lowercase; "chart" without the *a*). The logo/wordmark register is always lowercase — wordmark headings (`.wordmark`), app icons, and PWA/`<title>` names.
+- In running text, use `Chrt` at the start of a sentence and `chrt` otherwise.
+- Headers wrapped in the `[ ]` motif render lowercase, e.g. `[trades]`, `[analytics]`, `[chrt]`.
+- Type: Helvetica Neue system stack for sans/display (`--font-sans`/`--font-heading`); Geist Mono for labels/data (`--font-mono`).
+- Colours come from the greyscale tokens in `app/globals.css` (`--page`, `--panel`, `--ink`, `--hair`, `--signal`); don't hardcode colours.

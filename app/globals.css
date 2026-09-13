@@ -11,15 +11,15 @@
 :root {
   color-scheme: dark;
 
-  --page: #000000;
-  --panel: #0a0a0a;
-  --panel-2: #111111;
-  --ink: #ffffff;
-  --dim: rgba(255, 255, 255, 0.55);
-  --hair: rgba(255, 255, 255, 0.18);
-  --hair-strong: rgba(255, 255, 255, 0.34);
-  --signal: #e5322d;
-  --steel: #b0b0ab;
+  --page: #1e1e1e;
+  --panel: #262626;
+  --panel-2: #2e2e2e;
+  --ink: #e8e8e8;
+  --dim: rgba(232, 232, 232, 0.55);
+  --hair: rgba(232, 232, 232, 0.16);
+  --hair-strong: rgba(232, 232, 232, 0.3);
+  --signal: #b5544e;
+  --steel: #8a8a85;
   --gain: var(--ink);
   --loss: var(--signal);
   --be: var(--steel);
@@ -58,24 +58,24 @@
 [data-theme="paper"] {
   color-scheme: light;
 
-  --page: #edeae0;
-  --panel: #e4e0d4;
-  --panel-2: #dcd7c9;
-  --ink: #0a0a0a;
-  --dim: rgba(0, 0, 0, 0.55);
-  --hair: rgba(0, 0, 0, 0.18);
-  --hair-strong: rgba(0, 0, 0, 0.4);
-  --signal: #d42a25;
-  --steel: #87877f;
+  --page: #e8e8e8;
+  --panel: #e0e0e0;
+  --panel-2: #d8d8d8;
+  --ink: #2e2e2e;
+  --dim: rgba(46, 46, 46, 0.55);
+  --hair: rgba(46, 46, 46, 0.16);
+  --hair-strong: rgba(46, 46, 46, 0.32);
+  --signal: #b04a44;
+  --steel: #6e6e69;
   --grain-opacity: 0.05;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
-  --font-heading: var(--font-inter-tight), var(--font-inter), system-ui,
-    sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo,
+  --font-sans: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --font-heading: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo,
     monospace;
 
   /* Spec Sheet semantic colors */
@@ -189,26 +189,37 @@
   /* ── Typography ─────────────────────────────────────────── */
   .display-xl {
     font-family: var(--font-heading);
-    font-weight: 800;
-    letter-spacing: -0.045em;
+    font-weight: 700;
+    letter-spacing: -0.03em;
     line-height: 0.9;
     text-transform: uppercase;
   }
 
   .display-lg {
     font-family: var(--font-heading);
-    font-weight: 800;
-    letter-spacing: -0.04em;
+    font-weight: 700;
+    letter-spacing: -0.028em;
     line-height: 0.94;
     text-transform: uppercase;
   }
 
   .display-md {
     font-family: var(--font-heading);
-    font-weight: 750;
-    letter-spacing: -0.03em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1;
     text-transform: uppercase;
+  }
+
+  /* Brand wordmark — the logo register, always lowercase. When chrt appears
+     in running text instead, use "Chrt" at the start of a sentence and
+     "chrt" elsewhere. */
+  .wordmark {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 0.9;
+    text-transform: lowercase;
   }
 
   .spec-label {
@@ -308,7 +319,7 @@
     background: var(--ink);
     border-color: var(--ink);
     color: var(--page);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   @media (hover: hover) {
@@ -334,7 +345,7 @@
     background: var(--signal);
     border-color: var(--signal);
     color: #fff;
-    font-weight: 600;
+    font-weight: 500;
   }
 
   /* ── Form fields ────────────────────────────────────────── */
@@ -429,7 +440,7 @@
     border-color: var(--ink);
     background: var(--ink);
     color: var(--page);
-    font-weight: 600;
+    font-weight: 500;
   }
 }
 

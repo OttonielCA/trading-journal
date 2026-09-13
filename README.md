@@ -1,4 +1,4 @@
-# Trading Journal
+# chrt
 
 Minimal friction trade logging built with Next.js.
 
@@ -9,7 +9,7 @@ Minimal friction trade logging built with Next.js.
 - **Supabase (Postgres) + auth**: Persistent cloud storage behind a login, with self-serve signup + email confirmation
 - **Real-time stats**: Win rate, P&L, avg win/loss
 - **Analytics**: Equity curve, drawdown, profit factor, expectancy, R-multiple distribution, daily P&L heatmap, and performance breakdowns by symbol/setup/session/emotion
-- **Premium dark UI**: Pure black base, liquid-glass components, Inter typography
+- **Premium neutral UI**: Cool greyscale base, spec-sheet components, Helvetica Neue + Geist Mono typography
 
 ## Tech Stack
 

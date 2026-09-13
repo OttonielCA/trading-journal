@@ -14,9 +14,9 @@ const MONTHS_SHORT = [
 ];
 
 /** Cookie holding the viewer's IANA timezone, written by the boot script. */
-export const TZ_COOKIE = "tj-tz";
+export const TZ_COOKIE = "chrt-tz";
 
-/** Normalize a `tj-tz` cookie value (URL-encoded) to an IANA zone id. */
+/** Normalize a `chrt-tz` cookie value (URL-encoded) to an IANA zone id. */
 export function parseTimeZoneCookie(value: string | null | undefined): string {
   if (!value) return "UTC";
   try {

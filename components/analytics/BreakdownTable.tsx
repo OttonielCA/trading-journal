@@ -34,7 +34,7 @@ export default function BreakdownTable({ stats }: { stats: GroupStat[] }) {
         <tbody>
           {stats.map((s) => (
             <tr key={s.key} className="border-b border-hair last:border-b-0">
-              <td className="truncate py-3 pr-3 font-heading font-semibold tracking-tight">
+              <td className="truncate py-3 pr-3 font-heading font-medium tracking-tight">
                 {s.key}
               </td>
               <td className="data py-3 text-right text-dim">{s.count}</td>

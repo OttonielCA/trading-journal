@@ -15,7 +15,7 @@ async function fetchJson(url: string): Promise<unknown> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: {
       "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) trading-journal/1.0",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) chrt/1.0",
       Accept: "application/json",
     },
   });

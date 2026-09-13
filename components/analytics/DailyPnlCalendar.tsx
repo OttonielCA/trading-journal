@@ -381,7 +381,7 @@ export default function DailyPnlCalendar({
                 const inner = (
                   <>
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-heading font-semibold tracking-tight">
+                      <span className="truncate font-heading font-medium tracking-tight">
                         {t.symbol}
                       </span>
                       <span

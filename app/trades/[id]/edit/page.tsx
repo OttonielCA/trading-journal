@@ -19,8 +19,8 @@ export default async function EditTradePage({
   const tradePosition = await getTradePosition(user.id, parseInt(id));
 
   return (
-    <div className="min-h-screen bg-page text-ink">
-      <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="min-h-dvh bg-page text-ink">
+      <div className="mx-auto max-w-5xl px-4 pb-8">
         <PageHeader
           title={`EDIT TRADE #${tradePosition}`}
           backLink={{ href: `/trades/${trade.id}`, label: "Cancel" }}

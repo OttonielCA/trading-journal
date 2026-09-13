@@ -68,7 +68,6 @@ export default function TradeForm({
   const showAll = layout === "all";
   const isMobile = useIsMobile();
   const formRef = useRef<HTMLFormElement>(null);
-  const symbolInputRef = useRef<HTMLInputElement>(null);
   const [symbol, setSymbol] = useState("");
   const [direction, setDirection] = useState<"long" | "short">("long");
   const [contextOpen, setContextOpen] = useState(false);
@@ -123,29 +122,6 @@ export default function TradeForm({
     );
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [timeZone]);
-
-  useEffect(() => {
-    // The quick-log ("all") instance skips global shortcuts so the two mounted
-    // forms can't both submit on Ctrl/Cmd+Enter.
-    if (showAll) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-        e.preventDefault();
-        formRef.current?.requestSubmit();
-      }
-      if (e.ctrlKey && e.key === "l" && !e.shiftKey) {
-        e.preventDefault();
-        setSymbol("");
-        symbolInputRef.current?.focus();
-      }
-      if (e.ctrlKey && e.shiftKey && e.key === "L") {
-        e.preventDefault();
-        setDirection((prev) => (prev === "long" ? "short" : "long"));
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showAll]);
 
   async function handleSubmit(formData: FormData) {
     const loggedSymbol = (formData.get("symbol") as string) || symbol;
@@ -273,12 +249,10 @@ export default function TradeForm({
       <button
         type="button"
         onClick={() => setShowExitTime((v) => !v)}
-        data-active={showExitTime}
-        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink"
+        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
       >
         <span
-          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-page data-[on=true]:bg-ink"
-          data-on={showExitTime}
+          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
           aria-hidden
         >
           {showExitTime ? "✓" : ""}
@@ -429,12 +403,10 @@ export default function TradeForm({
       <button
         type="button"
         onClick={() => setFollowedPlan((v) => !v)}
-        data-active={followedPlan}
-        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink"
+        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
       >
         <span
-          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-page data-[on=true]:bg-ink"
-          data-on={followedPlan}
+          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
           aria-hidden
         >
           {followedPlan ? "✓" : ""}
@@ -469,7 +441,6 @@ export default function TradeForm({
               Symbol
             </label>
             <input
-              ref={symbolInputRef}
               type="text"
               id={`${uid}-symbol`}
               name="symbol"
@@ -659,14 +630,6 @@ export default function TradeForm({
             Clear
           </button>
         </div>
-
-        {!showAll && (
-          <div className="mt-3 hidden font-mono text-[10px] uppercase tracking-[0.12em] text-dim sm:block">
-            <span className="mr-5">⌘/Ctrl+↵ save</span>
-            <span className="mr-5">⌘/Ctrl+L symbol</span>
-            <span>⇧ toggle</span>
-          </div>
-        )}
       </form>
 
       {!showAll &&

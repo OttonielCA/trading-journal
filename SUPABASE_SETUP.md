@@ -6,7 +6,7 @@ email + password login. Follow these steps in order.
 ## 1. Create the Supabase project
 
 1. Go to https://supabase.com → **New project** (free tier is fine).
-2. Pick a name (e.g. `trading-journal`), any region close to you, and set a
+2. Pick a name (e.g. `chrt`), any region close to you, and set a
    **database password** (save it — you'll need it in step 3).
 
 ## 2. Create the table

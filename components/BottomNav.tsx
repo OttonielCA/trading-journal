@@ -13,6 +13,17 @@ const itemBase =
 export default function BottomNav() {
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const pathname = usePathname();
+
+  // Auth pages render outside the app shell (see `isPublic` in proxy.ts);
+  // the dock must never appear there.
+  if (
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname.startsWith("/auth")
+  ) {
+    return null;
+  }
+
   const tradesActive = pathname === "/trades" || pathname.startsWith("/trades/");
   const journalActive = pathname === "/";
   const analyticsActive =
@@ -21,7 +32,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-hair bg-page/90 backdrop-blur-xl sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-hair [will-change:transform] before:absolute before:inset-0 before:-z-10 before:content-[''] before:bg-page/90 before:backdrop-blur-xl sm:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="grid grid-cols-5 items-stretch">

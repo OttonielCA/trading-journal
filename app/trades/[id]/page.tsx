@@ -95,8 +95,8 @@ export default async function TradeDetailPage({
     trade.followed_plan != null;
 
   return (
-    <div className="min-h-screen bg-page text-ink">
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 xl:max-w-6xl 2xl:max-w-7xl">
+    <div className="min-h-dvh bg-page text-ink">
+      <div className="mx-auto max-w-5xl px-4 pb-6 sm:pb-8 xl:max-w-6xl 2xl:max-w-7xl">
         <PageHeader
           title={`TRADE #${tradePosition}`}
           backLink={{ href: "/trades", label: "All Trades" }}

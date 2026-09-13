@@ -140,12 +140,10 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
         <button
           type="button"
           onClick={() => setShowExitTime((v) => !v)}
-          data-active={showExitTime}
-          className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink"
+          className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
         >
           <span
-            className="flex h-5 w-5 items-center justify-center border border-hair-strong text-page data-[on=true]:bg-ink"
-            data-on={showExitTime}
+            className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
             aria-hidden
           >
             {showExitTime ? "✓" : ""}
@@ -354,18 +352,20 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
           />
         </Field>
 
-        <div className="flex items-center gap-3">
+        <label className="flex items-center gap-3">
           <input
             type="checkbox"
             id="followed_plan"
             name="followed_plan"
             defaultChecked={!!trade.followed_plan}
-            className="h-5 w-5 accent-[var(--ink)]"
+            className="peer sr-only"
           />
-          <label htmlFor="followed_plan" className="spec-label-strong">
-            Followed trading plan
-          </label>
-        </div>
+          <span
+            className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink peer-checked:before:content-['✓']"
+            aria-hidden
+          />
+          <span className="spec-label-strong">Followed trading plan</span>
+        </label>
 
         <div className="flex gap-3 pt-2">
           <button

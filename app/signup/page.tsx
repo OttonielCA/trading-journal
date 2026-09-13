@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { signUp } from "@/app/login/actions";
 import SubmitButton from "@/components/SubmitButton";
-import ThemeToggle from "@/components/ThemeToggle";
 
 export default async function SignupPage({
   searchParams,
@@ -11,23 +10,13 @@ export default async function SignupPage({
   const { error } = await searchParams;
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between bg-page px-5 py-10 text-ink">
-      <div className="flex items-center justify-between">
-        <span className="spec-label">Trading Journal</span>
-        <div className="flex items-center gap-3">
-          <span className="spec-label">{new Date().getFullYear()} · Secure</span>
-          <ThemeToggle />
-        </div>
-      </div>
-
+    <div className="flex min-h-screen flex-col justify-center bg-page px-5 py-10 text-ink">
       <div className="mx-auto w-full max-w-md">
-        <h1 className="display-xl text-[15vw] leading-[0.85] sm:text-6xl">
-          <span className="text-dim">[</span>CREATE
-          <br />
-          ACCOUNT<span className="text-dim">]</span>
+        <h1 className="display-xl lowercase text-[15vw] leading-[0.85] sm:text-6xl">
+          <span className="text-dim">[</span>signup<span className="text-dim">]</span>
         </h1>
         <p className="mt-4 max-w-xs text-sm text-dim">
-          Open a journal. We&apos;ll email you a link to confirm your account.
+          We&apos;ll email you a confirmation link.
         </p>
 
         {error && (
@@ -92,12 +81,6 @@ export default async function SignupPage({
             Sign in
           </Link>
         </p>
-      </div>
-
-      <div className="mx-auto w-full max-w-md border-t border-hair pt-4">
-        <span className="spec-label">
-          Log trades · Track performance · Build discipline
-        </span>
       </div>
     </div>
   );
