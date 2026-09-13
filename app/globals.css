@@ -371,17 +371,65 @@
     border-color: var(--ink);
   }
 
-  /* Temporal inputs (date / time / datetime-local) on iOS Safari miscalculate
-     width: 100% when the host element has horizontal padding, overflowing the
-     container. Move the inset into the shadow edit area instead.
+  /* Temporal inputs (date / time / datetime-local).
+     iOS Safari renders these as native controls whose UA stylesheet forces
+     `font-family: system-ui`, system colors and its own padding, drawing the
+     value through shadow-DOM parts (::-webkit-datetime-edit* /
+     ::-webkit-date-and-time-value). The .field typography never reaches them,
+     so the value renders smaller in the system font. Strip the native
+     appearance and normalize the shadow parts.
+     `width: 100%` is also miscalculated when the host has horizontal padding,
+     so the inset moves into the shadow edit area.
      @see https://bugs.webkit.org/show_bug.cgi?id=301648 */
   .field[type="date"],
   .field[type="time"],
   .field[type="datetime-local"] {
+    appearance: none;
+    -webkit-appearance: none;
     min-width: 0;
     max-width: 100%;
     padding-left: 0;
     padding-right: 0;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    color: var(--ink);
+  }
+
+  .field[type="date"]::-webkit-datetime-edit,
+  .field[type="time"]::-webkit-datetime-edit,
+  .field[type="datetime-local"]::-webkit-datetime-edit,
+  .field[type="date"]::-webkit-datetime-edit-fields-wrapper,
+  .field[type="time"]::-webkit-datetime-edit-fields-wrapper,
+  .field[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper,
+  .field[type="date"]::-webkit-datetime-edit-text,
+  .field[type="time"]::-webkit-datetime-edit-text,
+  .field[type="datetime-local"]::-webkit-datetime-edit-text,
+  .field[type="date"]::-webkit-datetime-edit-year-field,
+  .field[type="time"]::-webkit-datetime-edit-year-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-year-field,
+  .field[type="date"]::-webkit-datetime-edit-month-field,
+  .field[type="time"]::-webkit-datetime-edit-month-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-month-field,
+  .field[type="date"]::-webkit-datetime-edit-day-field,
+  .field[type="time"]::-webkit-datetime-edit-day-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-day-field,
+  .field[type="date"]::-webkit-datetime-edit-hour-field,
+  .field[type="time"]::-webkit-datetime-edit-hour-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-hour-field,
+  .field[type="date"]::-webkit-datetime-edit-minute-field,
+  .field[type="time"]::-webkit-datetime-edit-minute-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-minute-field,
+  .field[type="date"]::-webkit-datetime-edit-second-field,
+  .field[type="time"]::-webkit-datetime-edit-second-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-second-field,
+  .field[type="date"]::-webkit-datetime-edit-millisecond-field,
+  .field[type="time"]::-webkit-datetime-edit-millisecond-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-millisecond-field,
+  .field[type="date"]::-webkit-datetime-edit-meridiem-field,
+  .field[type="time"]::-webkit-datetime-edit-meridiem-field,
+  .field[type="datetime-local"]::-webkit-datetime-edit-meridiem-field {
+    font: inherit;
+    -webkit-text-fill-color: currentColor;
   }
 
   .field[type="date"]::-webkit-datetime-edit,
@@ -389,6 +437,13 @@
   .field[type="datetime-local"]::-webkit-datetime-edit {
     padding-left: 0.875rem;
     padding-right: 0.875rem;
+  }
+
+  .field[type="date"]::-webkit-date-and-time-value,
+  .field[type="datetime-local"]::-webkit-date-and-time-value {
+    font: inherit;
+    text-align: left;
+    margin: 0;
   }
 
   .field[type="date"]::-webkit-calendar-picker-indicator,

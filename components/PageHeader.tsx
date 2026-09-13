@@ -56,23 +56,31 @@ export default function PageHeader({ title, backLink, brand }: PageHeaderProps) 
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div
-        className={`flex items-center justify-between gap-3 transition-all duration-200 ${
+        className={`flex items-center justify-between gap-3 transition-[padding] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
           compact ? "py-2.5" : "pt-4 pb-3"
         }`}
       >
         <div className="min-w-0">
           {backLink && (
-            <Link
-              href={backLink.href}
-              className={`mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-dim transition-colors hover:text-ink ${
-                compact ? "hidden" : ""
+            <div
+              className={`grid overflow-hidden transition-[grid-template-rows,opacity] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                compact
+                  ? "grid-rows-[0fr] opacity-0"
+                  : "grid-rows-[1fr] opacity-100"
               }`}
             >
-              <span aria-hidden>←</span> {backLink.label}
-            </Link>
+              <div className="min-h-0">
+                <Link
+                  href={backLink.href}
+                  className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-dim transition-colors hover:text-ink"
+                >
+                  <span aria-hidden>←</span> {backLink.label}
+                </Link>
+              </div>
+            </div>
           )}
           <h1
-            className={`${brand ? "wordmark" : "display-lg"} lowercase text-ink transition-all duration-200 ${
+            className={`${brand ? "wordmark" : "display-lg"} lowercase text-ink transition-[font-size] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
               compact
                 ? "text-[15px]"
                 : "text-[clamp(17px,calc(10vw_-_14px),30px)] sm:text-[44px]"
@@ -112,11 +120,17 @@ export default function PageHeader({ title, backLink, brand }: PageHeaderProps) 
         </div>
       </div>
 
-      {!compact && (
-        <div className="pb-3">
-          <LocalClock />
+      <div
+        className={`grid overflow-hidden transition-[grid-template-rows,opacity] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          compact ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+        }`}
+      >
+        <div className="min-h-0">
+          <div className="pb-3">
+            <LocalClock />
+          </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }
