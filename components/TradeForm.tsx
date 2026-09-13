@@ -527,32 +527,28 @@ export default function TradeForm({
 
         {followedPlan && <input type="hidden" name="followed_plan" value="on" />}
 
-        {showAll ? (
+        {showAll && (
           <div className="mt-5 space-y-5 border-t border-hair pt-5">
             {contextFields}
           </div>
-        ) : (
-          !contextOpen && (
-            <>
-              {riskPercent && (
-                <input type="hidden" name="risk_percent" value={riskPercent} />
-              )}
-              {timeframe && (
-                <input type="hidden" name="timeframe" value={timeframe} />
-              )}
-              {session && <input type="hidden" name="session" value={session} />}
-              {setupType && (
-                <input type="hidden" name="setup_type" value={setupType} />
-              )}
-              {emotionalState && (
-                <input
-                  type="hidden"
-                  name="emotional_state"
-                  value={emotionalState}
-                />
-              )}
-            </>
-          )
+        )}
+
+        {riskPercent && (
+          <input type="hidden" name="risk_percent" value={riskPercent} />
+        )}
+        {timeframe && (
+          <input type="hidden" name="timeframe" value={timeframe} />
+        )}
+        {session && <input type="hidden" name="session" value={session} />}
+        {setupType && (
+          <input type="hidden" name="setup_type" value={setupType} />
+        )}
+        {emotionalState && (
+          <input
+            type="hidden"
+            name="emotional_state"
+            value={emotionalState}
+          />
         )}
 
         <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
