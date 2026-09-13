@@ -444,6 +444,8 @@
     font: inherit;
     text-align: left;
     margin: 0;
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
   }
 
   .field[type="date"]::-webkit-calendar-picker-indicator,
