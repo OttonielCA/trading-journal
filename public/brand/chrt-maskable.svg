@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#1e1e1e"/>
-  <rect x="116" y="116" width="280" height="280" fill="none" stroke="#e8e8e8" stroke-width="6"/>
-  <text x="256" y="256" fill="#e8e8e8" font-family="'Helvetica Neue','Helvetica','Arial',sans-serif" font-weight="700" font-size="120" letter-spacing="-4" text-anchor="middle" dominant-baseline="central">chrt</text>
+  <rect width="512" height="512" fill="#e8e8e8"/>
+  <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+    <g fill="none" stroke="#2e2e2e" stroke-width="16" stroke-linecap="square" stroke-linejoin="miter" shape-rendering="geometricPrecision">
+      <path d="M124 172 L84 172 L84 340 L124 340"/>
+      <path d="M388 172 L428 172 L428 340 L388 340"/>
+    </g>
+    <text x="256" y="256" fill="#2e2e2e" font-family="'Helvetica Neue','Helvetica','Arial',sans-serif" font-weight="700" font-size="132" letter-spacing="-4.6" text-anchor="middle" dominant-baseline="central">chrt</text>
+  </g>
 </svg>
