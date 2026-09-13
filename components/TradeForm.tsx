@@ -3,6 +3,7 @@
 import { addTrade } from "@/app/actions";
 import { useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
+import { fromLocalDatetimeInput, toLocalDatetimeInput } from "@/lib/dates";
 import {
   Drawer,
   DrawerContent,
@@ -27,6 +28,8 @@ interface TradeFormProps {
   formId?: string;
   /** Called after a successful save (used to close the quick-log drawer). */
   onSaved?: () => void;
+  /** Viewer's IANA timezone (from the server) for display formatting. */
+  timeZone?: string;
 }
 
 interface RememberedValues {
@@ -60,6 +63,7 @@ export default function TradeForm({
   layout = "inline",
   formId = "log",
   onSaved,
+  timeZone,
 }: TradeFormProps) {
   const showAll = layout === "all";
   const isMobile = useIsMobile();
@@ -75,6 +79,10 @@ export default function TradeForm({
   const [setupType, setSetupType] = useState("");
   const [emotionalState, setEmotionalState] = useState("");
   const [followedPlan, setFollowedPlan] = useState(true);
+  const [entryTime, setEntryTime] = useState("");
+  const [exitTime, setExitTime] = useState("");
+  const [showExitTime, setShowExitTime] = useState(false);
+  const [todayStamp, setTodayStamp] = useState<string | null>(null);
 
   const uid = formId;
   const symbolsListId = `${uid}-recent-symbols`;
@@ -101,6 +109,22 @@ export default function TradeForm({
   }, []);
 
   useEffect(() => {
+    // Default the timestamps to the browser's local "now". Computed in an
+    // effect (not during render) so SSR, which runs in the server's zone,
+    // can't produce a hydration mismatch. Only fills empty fields so a user's
+    // typed value is never clobbered.
+    const nowUnix = Math.floor(Date.now() / 1000);
+    const nowInput = toLocalDatetimeInput(nowUnix);
+    /* eslint-disable react-hooks/set-state-in-effect -- browser-local defaults must be set after hydration */
+    setEntryTime((prev) => prev || nowInput);
+    setExitTime((prev) => prev || nowInput);
+    setTodayStamp(
+      toLocalDatetimeInput(nowUnix, timeZone).slice(0, 10).replace(/-/g, ".")
+    );
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [timeZone]);
+
+  useEffect(() => {
     // The quick-log ("all") instance skips global shortcuts so the two mounted
     // forms can't both submit on Ctrl/Cmd+Enter.
     if (showAll) return;
@@ -125,6 +149,17 @@ export default function TradeForm({
 
   async function handleSubmit(formData: FormData) {
     const loggedSymbol = (formData.get("symbol") as string) || symbol;
+
+    // Convert the local wall-clock fields to absolute Unix seconds here, where
+    // the browser's timezone is known, so the server never has to guess.
+    const nowUnix = Math.floor(Date.now() / 1000);
+    const entryUnix = fromLocalDatetimeInput(entryTime) ?? nowUnix;
+    formData.set("entry_time", String(entryUnix));
+    if (showExitTime) {
+      const exitUnix = fromLocalDatetimeInput(exitTime);
+      if (exitUnix != null) formData.set("exit_time", String(exitUnix));
+    }
+
     await addTrade(formData);
 
     const rememberedValues: RememberedValues = {
@@ -144,6 +179,10 @@ export default function TradeForm({
     formRef.current?.reset();
     setDirection("long");
     setContextOpen(false);
+    const resetInput = toLocalDatetimeInput(Math.floor(Date.now() / 1000));
+    setEntryTime(resetInput);
+    setExitTime(resetInput);
+    setShowExitTime(false);
     toast.success("Trade logged", { description: loggedSymbol.toUpperCase() });
     onSaved?.();
   }
@@ -168,6 +207,7 @@ export default function TradeForm({
     session,
     setupType,
     emotionalState,
+    showExitTime ? "exit_time" : "",
   ].filter(Boolean).length;
 
   const contextFields = (
@@ -229,6 +269,37 @@ export default function TradeForm({
           />
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={() => setShowExitTime((v) => !v)}
+        data-active={showExitTime}
+        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink"
+      >
+        <span
+          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-page data-[on=true]:bg-ink"
+          data-on={showExitTime}
+          aria-hidden
+        >
+          {showExitTime ? "✓" : ""}
+        </span>
+        <span className="spec-label-strong">Set exit time</span>
+      </button>
+
+      {showExitTime && (
+        <div>
+          <label htmlFor={`${uid}-exit_time`} className="spec-label mb-2 block">
+            Exit Time <span className="text-dim">/ local</span>
+          </label>
+          <input
+            type="datetime-local"
+            id={`${uid}-exit_time`}
+            value={exitTime}
+            onChange={(e) => setExitTime(e.target.value)}
+            className="field"
+          />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -388,15 +459,7 @@ export default function TradeForm({
         {!showAll && (
           <div className="mb-5 flex items-center justify-between border-b border-hair pb-3">
             <span className="spec-label-strong">New Entry</span>
-            <span className="spec-label">
-              {new Date()
-                .toLocaleDateString("en-CA", {
-                  year: "numeric",
-                  month: "2-digit",
-                  day: "2-digit",
-                })
-                .replace(/-/g, ".")}
-            </span>
+            <span className="spec-label">{todayStamp ?? ""}</span>
           </div>
         )}
 
@@ -522,6 +585,22 @@ export default function TradeForm({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="col-span-2 @4xl:col-span-3">
+            <label
+              htmlFor={`${uid}-entry_time`}
+              className="spec-label mb-2 block"
+            >
+              Entry Time <span className="text-dim">/ local</span>
+            </label>
+            <input
+              type="datetime-local"
+              id={`${uid}-entry_time`}
+              value={entryTime}
+              onChange={(e) => setEntryTime(e.target.value)}
+              className="field"
+            />
           </div>
         </div>
 

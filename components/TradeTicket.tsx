@@ -1,0 +1,113 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import type { Trade } from "@/lib/db";
+import { getTradeOutcome } from "@/lib/trade-status";
+import { formatTradeDateTime } from "@/lib/dates";
+
+function outcomeText(outcome: string): string {
+  return outcome === "win"
+    ? "text-gain"
+    : outcome === "loss"
+      ? "text-loss"
+      : "text-be";
+}
+
+/** Mobile trade row. Tapping opens the trade detail; swiping is handled by SwipeRow. */
+export default function TradeTicket({
+  trade,
+  timeZone,
+}: {
+  trade: Trade;
+  timeZone?: string;
+}) {
+  const router = useRouter();
+  const outcome = getTradeOutcome(trade);
+  const dateStr = formatTradeDateTime(trade.entry_time, timeZone);
+
+  const pnl = trade.pnl;
+  const pnlFormatted =
+    pnl !== null && pnl !== undefined
+      ? `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toFixed(2)}`
+      : null;
+
+  const contextChips = [trade.setup_type, trade.timeframe, trade.session].filter(
+    Boolean
+  ) as string[];
+
+  return (
+    <div
+      onClick={() => router.push(`/trades/${trade.id}`)}
+      className="cursor-pointer px-1 py-4 transition-colors active:bg-ink/5"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="font-heading text-lg font-bold tracking-tight">
+            {trade.symbol}
+          </span>
+          <span
+            className={`stamp ${
+              trade.direction === "long" ? "text-gain" : "text-loss"
+            }`}
+          >
+            {trade.direction}
+          </span>
+          {outcome === "open" && <span className="stamp text-be">Open</span>}
+        </div>
+        <span
+          className={`data shrink-0 text-lg font-semibold ${
+            pnl != null ? outcomeText(outcome) : "text-dim"
+          }`}
+        >
+          {pnlFormatted ?? "—"}
+          {outcome === "break_even" && (
+            <span className="ml-1.5 font-mono text-[10px] font-normal">BE</span>
+          )}
+        </span>
+      </div>
+
+      <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+        <span>{dateStr}</span>
+        {trade.r_multiple !== null && trade.r_multiple !== undefined && (
+          <span
+            className={`data ${
+              trade.r_multiple > 0
+                ? "text-gain"
+                : trade.r_multiple < 0
+                  ? "text-loss"
+                  : ""
+            }`}
+          >
+            {trade.r_multiple > 0 ? "+" : ""}
+            {trade.r_multiple.toFixed(2)}R
+          </span>
+        )}
+      </div>
+
+      <div className="data mt-2 text-xs text-dim">
+        Entry ${trade.entry_price.toFixed(2)}
+        {trade.exit_price && ` · Exit $${trade.exit_price.toFixed(2)}`}
+        {trade.lot_size && ` · ${trade.lot_size} lot`}
+      </div>
+
+      {contextChips.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {contextChips.map((chip) => (
+            <span
+              key={chip}
+              className="border border-hair px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-dim"
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {trade.notes && (
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-dim">
+          {trade.notes}
+        </p>
+      )}
+    </div>
+  );
+}

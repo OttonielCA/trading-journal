@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { startOfDayInTimeZone } from "./dates";
 
 /**
  * Postgres (Supabase) connection, lazy-initialized so the app can still
@@ -206,9 +207,7 @@ export async function getStats(userId: string, days = 30) {
   return getStatsSince(userId, cutoff);
 }
 
-/** Closed-trade stats for the current calendar day (local time). */
-export async function getTodayStats(userId: string) {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-  return getStatsSince(userId, Math.floor(startOfDay.getTime() / 1000));
+/** Closed-trade stats for the current calendar day in the viewer's timezone. */
+export async function getTodayStats(userId: string, timeZone?: string) {
+  return getStatsSince(userId, startOfDayInTimeZone(timeZone));
 }

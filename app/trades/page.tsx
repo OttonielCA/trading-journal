@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { getTrades, getStats } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
+import { TZ_COOKIE, parseTimeZoneCookie } from "@/lib/dates";
 import TradeList from "@/components/TradeList";
 import StatsBar from "@/components/StatsBar";
 import PageHeader from "@/components/PageHeader";
@@ -8,6 +10,9 @@ export const dynamic = "force-dynamic";
 
 export default async function TradesPage() {
   const user = await requireUser();
+  const timeZone = parseTimeZoneCookie(
+    (await cookies()).get(TZ_COOKIE)?.value
+  );
   const trades = await getTrades(user.id, 100);
   const stats = await getStats(user.id, 30);
 
@@ -22,7 +27,11 @@ export default async function TradesPage() {
           <div className="mb-5 spec-label-strong">
             Trade History · {trades.length}
           </div>
-          <TradeList trades={trades} showViewAllButton={false} />
+          <TradeList
+            trades={trades}
+            showViewAllButton={false}
+            timeZone={timeZone}
+          />
         </div>
       </div>
     </div>

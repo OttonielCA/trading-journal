@@ -1,14 +1,23 @@
 "use client";
 
-import { Trade } from "@/lib/db";
+import { useState } from "react";
+import type { Trade } from "@/lib/db";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Pencil, Trash2 } from "lucide-react";
 import { getTradeOutcome } from "@/lib/trade-status";
 import { formatTradeDateTime } from "@/lib/dates";
+import TradeTicket from "@/components/TradeTicket";
+import SwipeRow from "@/components/SwipeRow";
+import DeleteTradeDrawer from "@/components/DeleteTradeDrawer";
 
 interface TradeListProps {
   trades: Trade[];
   showViewAllButton?: boolean;
+  /** Viewer's IANA timezone (from the server) for display formatting. */
+  timeZone?: string;
+  /** Enable swipe-to-edit/delete on the mobile ticket list. */
+  swipeActions?: boolean;
 }
 
 function outcomeText(outcome: string): string {
@@ -22,8 +31,12 @@ function outcomeText(outcome: string): string {
 export default function TradeList({
   trades,
   showViewAllButton = true,
+  timeZone,
+  swipeActions = true,
 }: TradeListProps) {
   const router = useRouter();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Trade | null>(null);
 
   if (trades.length === 0) {
     return (
@@ -74,7 +87,7 @@ export default function TradeList({
         <tbody>
           {trades.map((trade) => {
             const outcome = getTradeOutcome(trade);
-            const dateStr = formatTradeDateTime(trade.entry_time);
+            const dateStr = formatTradeDateTime(trade.entry_time, timeZone);
             return (
               <tr
                 key={trade.id}
@@ -129,104 +142,66 @@ export default function TradeList({
         </tbody>
       </table>
 
-      {/* Mobile: trade tickets */}
+      {/* Mobile: trade tickets, swipe left to reveal edit/delete */}
       <div className="divide-y divide-hair border-y border-hair sm:hidden">
         {trades.map((trade) => {
-          const outcome = getTradeOutcome(trade);
-          const dateStr = formatTradeDateTime(trade.entry_time);
+          const ticket = <TradeTicket trade={trade} timeZone={timeZone} />;
 
-          const pnl = trade.pnl;
-          const pnlFormatted =
-            pnl !== null && pnl !== undefined
-              ? `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toFixed(2)}`
-              : null;
+          if (!swipeActions || trade.id == null) {
+            return <div key={trade.id}>{ticket}</div>;
+          }
 
-          const contextChips = [trade.setup_type, trade.timeframe, trade.session]
-            .filter(Boolean) as string[];
-
+          const isOpen = openId === trade.id;
           return (
-            <div
+            <SwipeRow
               key={trade.id}
-              onClick={() => router.push(`/trades/${trade.id}`)}
-              className="cursor-pointer px-1 py-4 transition-colors active:bg-ink/5"
-              style={{ touchAction: "manipulation" }}
+              open={isOpen}
+              onOpenChange={(next) => setOpenId(next ? trade.id! : null)}
+              actions={
+                <>
+                  <Link
+                    href={`/trades/${trade.id}/edit`}
+                    tabIndex={isOpen ? 0 : -1}
+                    aria-label={`Edit trade ${trade.symbol}`}
+                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-hair bg-panel-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink active:bg-ink/10"
+                  >
+                    <Pencil className="h-4 w-4" strokeWidth={1.5} />
+                    Edit
+                  </Link>
+                  <button
+                    type="button"
+                    tabIndex={isOpen ? 0 : -1}
+                    aria-label={`Delete trade ${trade.symbol}`}
+                    onClick={() => {
+                      setOpenId(null);
+                      setDeleteTarget(trade);
+                    }}
+                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-loss bg-signal/10 font-mono text-[10px] uppercase tracking-[0.12em] text-loss active:bg-signal/20"
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                    Delete
+                  </button>
+                </>
+              }
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-baseline gap-2">
-                  <span className="font-heading text-lg font-bold tracking-tight">
-                    {trade.symbol}
-                  </span>
-                  <span
-                    className={`stamp ${
-                      trade.direction === "long" ? "text-gain" : "text-loss"
-                    }`}
-                  >
-                    {trade.direction}
-                  </span>
-                  {outcome === "open" && (
-                    <span className="stamp text-be">Open</span>
-                  )}
-                </div>
-                <span
-                  className={`data shrink-0 text-lg font-semibold ${
-                    pnl != null ? outcomeText(outcome) : "text-dim"
-                  }`}
-                >
-                  {pnlFormatted ?? "—"}
-                  {outcome === "break_even" && (
-                    <span className="ml-1.5 font-mono text-[10px] font-normal">
-                      BE
-                    </span>
-                  )}
-                </span>
-              </div>
-
-              <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
-                <span>{dateStr}</span>
-                {trade.r_multiple !== null && trade.r_multiple !== undefined && (
-                  <span
-                    className={`data ${
-                      trade.r_multiple > 0
-                        ? "text-gain"
-                        : trade.r_multiple < 0
-                          ? "text-loss"
-                          : ""
-                    }`}
-                  >
-                    {trade.r_multiple > 0 ? "+" : ""}
-                    {trade.r_multiple.toFixed(2)}R
-                  </span>
-                )}
-              </div>
-
-              <div className="data mt-2 text-xs text-dim">
-                Entry ${trade.entry_price.toFixed(2)}
-                {trade.exit_price && ` · Exit $${trade.exit_price.toFixed(2)}`}
-                {trade.lot_size && ` · ${trade.lot_size} lot`}
-              </div>
-
-              {contextChips.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {contextChips.map((chip) => (
-                    <span
-                      key={chip}
-                      className="border border-hair px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-dim"
-                    >
-                      {chip}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {trade.notes && (
-                <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-dim">
-                  {trade.notes}
-                </p>
-              )}
-            </div>
+              {ticket}
+            </SwipeRow>
           );
         })}
       </div>
+
+      <DeleteTradeDrawer
+        open={deleteTarget != null}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null);
+        }}
+        tradeId={deleteTarget?.id ?? 0}
+        label={deleteTarget?.symbol ?? ""}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          router.refresh();
+        }}
+      />
     </>
   );
 }

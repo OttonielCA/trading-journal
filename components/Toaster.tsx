@@ -15,6 +15,14 @@ export default function AppToaster() {
   }, []);
 
   return (
-    <Toaster theme={theme === "paper" ? "light" : "dark"} position="top-center" />
+    <Toaster
+      theme={theme === "paper" ? "light" : "dark"}
+      position="top-center"
+      // Keep top toasts clear of the iOS status bar / Dynamic Island in the
+      // installed PWA, where viewport-fit=cover makes env() non-zero. In a
+      // normal browser tab the inset is 0, so the gap is unchanged.
+      offset={{ top: "calc(env(safe-area-inset-top, 0px) + 24px)" }}
+      mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
+    />
   );
 }

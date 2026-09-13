@@ -26,7 +26,22 @@ function optionalNumber(formData: FormData, name: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function buildTrade(formData: FormData): BuiltTrade | { error: string } {
+/**
+ * Trade timestamps cross the wire as Unix seconds computed in the browser
+ * (the only place the user's timezone is known). The server never parses a
+ * timezone-less datetime string, which would resolve against its own zone.
+ */
+function optionalUnix(formData: FormData, name: string): number | null {
+  const raw = formData.get(name);
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
+}
+
+function buildTrade(
+  formData: FormData,
+  entryTime: number
+): BuiltTrade | { error: string } {
   const symbol = formData.get("symbol");
   const direction = formData.get("direction");
   const entryPrice = optionalNumber(formData, "entry_price");
@@ -71,7 +86,7 @@ function buildTrade(formData: FormData): BuiltTrade | { error: string } {
     risk_amount: metrics.risk_amount,
     risk_reward_ratio: metrics.risk_reward_ratio,
     timeframe: (formData.get("timeframe") as string) || null,
-    session: session ?? deriveSession(),
+    session: session ?? deriveSession(entryTime),
     setup_type: (formData.get("setup_type") as string) || null,
     emotional_state: (formData.get("emotional_state") as string) || null,
     followed_plan: formData.get("followed_plan") === "on" ? 1 : 0,
@@ -86,13 +101,18 @@ function buildTrade(formData: FormData): BuiltTrade | { error: string } {
 
 export async function addTrade(formData: FormData) {
   const user = await requireUser();
-  const trade = buildTrade(formData);
+  const now = Math.floor(Date.now() / 1000);
+  const entryTime = optionalUnix(formData, "entry_time") ?? now;
+  const trade = buildTrade(formData, entryTime);
   if ("error" in trade) return;
 
   await createTrade(user.id, {
     ...trade,
-    entry_time: Math.floor(Date.now() / 1000),
-    exit_time: trade.exit_price != null ? Math.floor(Date.now() / 1000) : null,
+    entry_time: entryTime,
+    exit_time:
+      trade.exit_price != null
+        ? optionalUnix(formData, "exit_time") ?? now
+        : null,
   });
   revalidatePath("/");
   revalidatePath("/trades");
@@ -101,17 +121,28 @@ export async function addTrade(formData: FormData) {
 
 export async function editTrade(id: number, formData: FormData) {
   const user = await requireUser();
-  const trade = buildTrade(formData);
+  const now = Math.floor(Date.now() / 1000);
+  const entryTime = optionalUnix(formData, "entry_time") ?? now;
+  const trade = buildTrade(formData, entryTime);
   if ("error" in trade) return;
 
-  const entryTime = formData.get("entry_time")
-    ? Math.floor(new Date(formData.get("entry_time") as string).getTime() / 1000)
-    : Math.floor(Date.now() / 1000);
+  let exitTime: number | null = null;
+  if (trade.exit_price != null) {
+    if (formData.has("exit_time")) {
+      // The edit form always sends this field: an empty value means the user
+      // turned the exit-time toggle off, so clear it.
+      exitTime = optionalUnix(formData, "exit_time");
+    } else {
+      // Other callers may omit it entirely; keep whatever the trade had.
+      const existing = await getTradeById(user.id, id);
+      exitTime = existing?.exit_time ?? now;
+    }
+  }
 
   await updateTrade(user.id, id, {
     ...trade,
     entry_time: entryTime,
-    exit_time: trade.exit_price != null ? entryTime : null,
+    exit_time: exitTime,
   });
 
   revalidatePath("/");

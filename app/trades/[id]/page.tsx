@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { getTradeById, getTradePosition } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import ChartPreview from "@/components/ChartPreview";
@@ -6,7 +7,11 @@ import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import DeleteTradeButton from "@/components/DeleteTradeButton";
 import { getTradeOutcome } from "@/lib/trade-status";
-import { formatTradeDateTimeLong } from "@/lib/dates";
+import {
+  TZ_COOKIE,
+  formatTradeDateTimeLong,
+  parseTimeZoneCookie,
+} from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -66,10 +71,13 @@ export default async function TradeDetailPage({
   if (!trade) notFound();
 
   const tradePosition = await getTradePosition(user.id, parseInt(id));
+  const timeZone = parseTimeZoneCookie(
+    (await cookies()).get(TZ_COOKIE)?.value
+  );
   const outcome = getTradeOutcome(trade);
-  const dateStr = formatTradeDateTimeLong(trade.entry_time);
+  const dateStr = formatTradeDateTimeLong(trade.entry_time, timeZone);
   const exitDate = trade.exit_time
-    ? formatTradeDateTimeLong(trade.exit_time)
+    ? formatTradeDateTimeLong(trade.exit_time, timeZone)
     : null;
 
   const hasRisk =

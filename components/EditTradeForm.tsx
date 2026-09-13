@@ -3,18 +3,15 @@
 import { editTrade } from "@/app/actions";
 import { Trade } from "@/lib/db";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import {
+  fromLocalDatetimeInput,
+  toLocalDatetimeInput,
+} from "@/lib/dates";
 
 interface EditTradeFormProps {
   trade: Trade;
-}
-
-function toLocalDatetimeInput(unixSeconds: number) {
-  const d = new Date(unixSeconds * 1000);
-  const offsetMs = d.getTimezoneOffset() * 60000;
-  const local = new Date(d.getTime() - offsetMs);
-  return local.toISOString().slice(0, 16);
 }
 
 const LOT_PRESETS = ["0.01", "0.1", "1.0", "5.0", "10.0"];
@@ -54,8 +51,34 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
       ? String(trade.lot_size)
       : ""
   );
+  const [entryTime, setEntryTime] = useState("");
+  const [exitTime, setExitTime] = useState("");
+  const [showExitTime, setShowExitTime] = useState(false);
+
+  useEffect(() => {
+    // Seed the datetime inputs from the browser's zone after mount so SSR,
+    // which runs in the server's zone, can't produce a hydration mismatch.
+    const entry = toLocalDatetimeInput(trade.entry_time);
+    /* eslint-disable react-hooks/set-state-in-effect -- browser-local values must be set after hydration */
+    setEntryTime(entry);
+    setExitTime(
+      trade.exit_time != null ? toLocalDatetimeInput(trade.exit_time) : entry
+    );
+    setShowExitTime(trade.exit_time != null);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [trade.entry_time, trade.exit_time]);
 
   async function handleSubmit(formData: FormData) {
+    // Convert the local wall-clock fields to absolute Unix seconds here, where
+    // the browser's timezone is known, so the server never has to guess.
+    const nowUnix = Math.floor(Date.now() / 1000);
+    const entryUnix = fromLocalDatetimeInput(entryTime) ?? nowUnix;
+    formData.set("entry_time", String(entryUnix));
+    // Always set exit_time: an epoch when the toggle is on, or an empty string
+    // when it's off so the server can clear a previously saved exit time.
+    const exitUnix = showExitTime ? fromLocalDatetimeInput(exitTime) : null;
+    formData.set("exit_time", exitUnix != null ? String(exitUnix) : "");
+
     await editTrade(trade.id!, formData);
     toast.success(`Trade #${trade.id} updated`);
     router.push(`/trades/${trade.id}`);
@@ -108,11 +131,39 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
           <input
             type="datetime-local"
             id="entry_time"
-            name="entry_time"
-            defaultValue={toLocalDatetimeInput(trade.entry_time)}
+            value={entryTime}
+            onChange={(e) => setEntryTime(e.target.value)}
             className="field"
           />
         </Field>
+
+        <button
+          type="button"
+          onClick={() => setShowExitTime((v) => !v)}
+          data-active={showExitTime}
+          className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink"
+        >
+          <span
+            className="flex h-5 w-5 items-center justify-center border border-hair-strong text-page data-[on=true]:bg-ink"
+            data-on={showExitTime}
+            aria-hidden
+          >
+            {showExitTime ? "✓" : ""}
+          </span>
+          <span className="spec-label-strong">Set exit time</span>
+        </button>
+
+        {showExitTime && (
+          <Field label="Exit Date / Time" htmlFor="exit_time">
+            <input
+              type="datetime-local"
+              id="exit_time"
+              value={exitTime}
+              onChange={(e) => setExitTime(e.target.value)}
+              className="field"
+            />
+          </Field>
+        )}
 
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
           <Field label="Entry Price" htmlFor="entry_price">
