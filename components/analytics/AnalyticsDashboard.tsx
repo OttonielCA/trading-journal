@@ -20,7 +20,7 @@ import {
 } from "@/lib/analytics";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { signedMoney } from "./format";
+import { compactMoney } from "./format";
 import Panel from "./Panel";
 import KpiStrip from "./KpiStrip";
 import EquityCurve from "./EquityCurve";
@@ -111,7 +111,7 @@ export default function AnalyticsDashboard({ trades }: { trades: Trade[] }) {
 
         <Panel
           title="Equity Curve"
-          meta={`Peak ${signedMoney(drawdown.peakEquity)} · Max DD ${signedMoney(
+          meta={`Peak ${compactMoney(drawdown.peakEquity)} · Max DD ${compactMoney(
             drawdown.maxDrawdown
           )}`}
         >
@@ -141,7 +141,7 @@ export default function AnalyticsDashboard({ trades }: { trades: Trade[] }) {
 
         <Panel
           title="Breakdown"
-          meta={`Current DD ${signedMoney(drawdown.current)}`}
+          meta={`Current DD ${compactMoney(drawdown.current)}`}
         >
           <div className="mb-5 flex items-center gap-3">
             <label htmlFor="dimension" className="spec-label">

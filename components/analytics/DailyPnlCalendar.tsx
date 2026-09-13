@@ -20,6 +20,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Readout, { ReadoutItem } from "./Readout";
 import TradeQuickView from "./TradeQuickView";
 import {
+  compactMoney,
   formatDayLabel,
   formatDayWeekday,
   formatMonthLabel,
@@ -226,7 +227,7 @@ export default function DailyPnlCalendar({
           onPointerLeave={() => setHovered(null)}
           onFocus={() => setHovered(date)}
           onBlur={() => setHovered(null)}
-          className={`relative h-14 overflow-hidden border bg-panel text-left outline-none transition-colors ${
+          className={`@container relative h-14 overflow-hidden border bg-panel text-left outline-none transition-colors ${
             isSelected ? "border-ink" : "border-hair hover:border-hair-strong"
           }`}
         >
@@ -234,11 +235,11 @@ export default function DailyPnlCalendar({
             {d}
           </span>
           <span
-            className={`data absolute bottom-1.5 left-1.5 right-1 text-[9px] font-semibold ${
+            className={`data absolute bottom-1 left-1 right-1 whitespace-nowrap text-[min(8px,18cqw)] font-semibold leading-none ${
               cell.pnl < 0 ? "text-loss" : "text-ink"
             }`}
           >
-            {signedMoney(cell.pnl, 0)}
+            {compactMoney(cell.pnl)}
           </span>
           <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/10">
             <span

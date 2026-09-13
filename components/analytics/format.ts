@@ -3,6 +3,20 @@ export function signedMoney(n: number, digits = 2): string {
   return `${sign}$${Math.abs(n).toFixed(digits)}`;
 }
 
+/**
+ * Short, bounded money label for cramped surfaces (calendar day cells, panel
+ * meta). Max ~6 chars incl. sign/currency. Exact figures belong in tooltips.
+ */
+export function compactMoney(n: number): string {
+  const sign = n > 0 ? "+" : n < 0 ? "-" : "";
+  const a = Math.abs(n);
+  if (a < 1_000) return `${sign}$${Math.round(a)}`;
+  if (a < 10_000) return `${sign}$${(a / 1_000).toFixed(1)}K`;
+  if (a < 1_000_000) return `${sign}$${Math.round(a / 1_000)}K`;
+  if (a < 1_000_000_000) return `${sign}$${(a / 1_000_000).toFixed(1)}M`;
+  return `${sign}$${(a / 1_000_000_000).toFixed(1)}B`;
+}
+
 export function pct(n: number, digits = 1): string {
   return `${(n * 100).toFixed(digits)}%`;
 }
