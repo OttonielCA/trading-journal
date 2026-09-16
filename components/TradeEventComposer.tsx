@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Trade, TradeEventKind } from "@/lib/db";
-import { addTradeEvent, removeTradeEvent } from "@/app/actions";
-import { eventMeta } from "@/lib/events";
+import { addTradeEvents, removeTradeEvents } from "@/app/actions";
+import { eventMeta, toneClass } from "@/lib/events";
+import { fromLocalDatetimeInput, toLocalDatetimeInput } from "@/lib/dates";
+import { formatPrice } from "@/components/analytics/format";
 import {
   Check,
   ChevronDown,
@@ -14,14 +16,27 @@ import {
   Smile,
   Target,
   TrendingDown,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 interface TradeEventComposerProps {
   trade: Trade;
+  /** Show a "When" field so a management entry can be backdated (edit mode). */
+  allowTimestamp?: boolean;
 }
 
 type RowKey = "be" | "sl_moved" | "tp_moved" | "partial" | "emotion";
+
+/** A staged management entry, committed with the rest of the draft at once. */
+interface DraftEvent {
+  uid: string;
+  kind: TradeEventKind;
+  body?: string | null;
+  price?: number | null;
+  fromPrice?: number | null;
+  size?: number | null;
+}
 
 const EMOTIONS = ["Calm", "Confident", "Anxious", "Fearful", "FOMO", "Revenge"];
 const PARTIAL_FRACTIONS: { label: string; value: number }[] = [
@@ -29,6 +44,12 @@ const PARTIAL_FRACTIONS: { label: string; value: number }[] = [
   { label: "½", value: 0.5 },
   { label: "¾", value: 0.75 },
 ];
+
+let draftSeq = 0;
+function draftUid(): string {
+  draftSeq += 1;
+  return `d${draftSeq}`;
+}
 
 function parsePositive(value: string): number | null {
   const n = parseFloat(value);
@@ -38,6 +59,33 @@ function parsePositive(value: string): number | null {
 /** Compact numeric label for preset prices/sizes (trims float noise). */
 function tidy(n: number): string {
   return String(parseFloat(n.toFixed(6)));
+}
+
+/** The current wall-clock time as a `datetime-local` value, in the browser zone. */
+function localNowInput(): string {
+  return toLocalDatetimeInput(Math.floor(Date.now() / 1000));
+}
+
+/** One-line summary of a staged event for the draft list. */
+function draftDetail(event: DraftEvent): string | null {
+  const parts: string[] = [];
+
+  if (
+    (event.kind === "sl_moved" || event.kind === "tp_moved") &&
+    event.fromPrice != null &&
+    event.price != null
+  ) {
+    parts.push(`$${formatPrice(event.fromPrice)} → $${formatPrice(event.price)}`);
+  } else if (event.price != null) {
+    parts.push(`$${formatPrice(event.price)}`);
+  }
+
+  if (event.size != null) parts.push(`${event.size} lot`);
+
+  const body = event.body?.trim();
+  if (body) parts.push(body);
+
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 function ActionRow({
@@ -63,7 +111,7 @@ function ActionRow({
         type="button"
         onClick={onPress}
         disabled={disabled}
-        className="flex w-full items-center gap-3 py-3.5 text-left transition-colors hover:bg-ink/5 active:bg-ink/10 disabled:pointer-events-none disabled:opacity-50"
+        className="flex w-full items-center gap-3 py-3.5 text-left transition-[background-color,transform] duration-150 hover:-translate-y-px hover:bg-ink/5 active:translate-y-0 active:bg-ink/10 disabled:pointer-events-none disabled:opacity-50"
       >
         <span className="text-dim">{icon}</span>
         <span className="text-sm text-ink">{label}</span>
@@ -76,19 +124,23 @@ function ActionRow({
 
 /**
  * Action-first live-management logging. A friendly note composer sits on top;
- * below it, plain-language rows for the common actions. The most frequent
- * action (stop to breakeven) is a single tap. Every log stays in place and
- * exposes an Undo, so logging a management session is low-friction.
+ * below it, plain-language rows for the common actions. Every entry stages into
+ * a draft so a whole management session (move stop + take partial + tag an
+ * emotion…) commits together with one timestamp and a single Undo.
  */
-export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
+export default function TradeEventComposer({
+  trade,
+  allowTimestamp = false,
+}: TradeEventComposerProps) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
   const [price, setPrice] = useState("");
   const [size, setSize] = useState("");
   const [reason, setReason] = useState("");
+  const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
-  const [lastLogged, setLastLogged] = useState<string | null>(null);
+  const [pending, setPending] = useState<DraftEvent[]>([]);
 
   const dir = trade.direction === "long" ? 1 : -1;
   const initialStop = trade.stop_loss_price ?? null;
@@ -102,57 +154,90 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
   const currentSize = trade.current_lot_size ?? trade.lot_size ?? null;
   const entry = trade.entry_price;
   const beAlready = trade.breakeven_moved === true;
+  const bePending = pending.some(
+    (event) => event.kind === "sl_moved" && event.price === entry
+  );
+  const beSettled = beAlready || bePending;
 
   useEffect(() => {
-    if (!lastLogged) return;
-    const t = setTimeout(() => setLastLogged(null), 2500);
-    return () => clearTimeout(t);
-  }, [lastLogged]);
+    if (!allowTimestamp) return;
+    // Seed the "When" field with the browser's clock after hydration so SSR
+    // (server zone) can't produce a mismatch. Empty stays "now" on the server.
+    /* eslint-disable react-hooks/set-state-in-effect -- browser-local value must be set after hydration */
+    setWhen((prev) => prev || localNowInput());
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [allowTimestamp]);
+
+  function stage(
+    kind: TradeEventKind,
+    fields: Omit<DraftEvent, "uid" | "kind"> = {}
+  ) {
+    setPending((prev) => [...prev, { uid: draftUid(), kind, ...fields }]);
+  }
+
+  function removeDraft(uid: string) {
+    setPending((prev) => prev.filter((event) => event.uid !== uid));
+  }
+
+  function resetRow() {
+    setPrice("");
+    setSize("");
+    setReason("");
+    setOpenRow(null);
+  }
 
   function toggleRow(row: RowKey) {
     setOpenRow((prev) => (prev === row ? null : row));
     setReason("");
     setPrice("");
     setSize("");
-    if (row === "sl_moved") setPrice(currentStop != null ? tidy(currentStop) : "");
+    if (row === "sl_moved")
+      setPrice(currentStop != null ? tidy(currentStop) : "");
     if (row === "tp_moved") setPrice(currentTp != null ? tidy(currentTp) : "");
   }
 
-  async function undo(id: number) {
-    await removeTradeEvent(id);
+  function stageNote() {
+    const body = note.trim();
+    if (!body) return;
+    stage("note", { body });
+    setNote("");
+  }
+
+  async function undoBatch(ids: number[]) {
+    await removeTradeEvents(ids);
     router.refresh();
     toast("Removed");
   }
 
-  async function log(
-    kind: TradeEventKind,
-    fields: {
-      body?: string | null;
-      price?: number | null;
-      fromPrice?: number | null;
-      size?: number | null;
-    }
-  ) {
-    if (trade.id == null || busy) return;
+  async function commit() {
+    if (trade.id == null || busy || pending.length === 0) return;
     setBusy(true);
+    const count = pending.length;
     try {
-      const res = await addTradeEvent({ tradeId: trade.id, kind, ...fields });
+      const createdAt = allowTimestamp ? fromLocalDatetimeInput(when) : null;
+      const res = await addTradeEvents({
+        tradeId: trade.id,
+        events: pending.map(({ kind, body, price, fromPrice, size }) => ({
+          kind,
+          body,
+          price,
+          fromPrice,
+          size,
+        })),
+        createdAt,
+      });
       if (!res.ok) {
-        toast.error(res.error ?? "Could not log event");
+        toast.error(res.error ?? "Could not log events");
         return;
       }
-      setLastLogged(eventMeta(kind).label);
-      setOpenRow(null);
-      setPrice("");
-      setSize("");
-      setReason("");
-      if (kind === "note") setNote("");
+      setPending([]);
+      if (allowTimestamp) setWhen(localNowInput());
       router.refresh();
-      toast.success("Logged", {
-        description: `${trade.symbol} · ${eventMeta(kind).label}`,
+      toast.success(`Logged ${count} action${count === 1 ? "" : "s"}`, {
+        description: trade.symbol,
         action:
-          res.id != null
-            ? { label: "Undo", onClick: () => void undo(res.id!) }
+          res.ids && res.ids.length > 0
+            ? { label: "Undo", onClick: () => void undoBatch(res.ids!) }
             : undefined,
       });
     } finally {
@@ -165,6 +250,21 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
 
   return (
     <div>
+      {allowTimestamp && (
+        <div className="mb-3">
+          <label htmlFor="event-when" className="spec-label mb-2 block">
+            When <span className="text-dim">/ backdate a management entry</span>
+          </label>
+          <input
+            id="event-when"
+            type="datetime-local"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            className="field"
+          />
+        </div>
+      )}
+
       {/* Note composer — the primary, friendly action. */}
       <div className="border border-hair p-3">
         <textarea
@@ -174,7 +274,7 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && note.trim()) {
               e.preventDefault();
-              void log("note", { body: note });
+              stageNote();
             }
           }}
           placeholder="What's happening with this trade?"
@@ -182,18 +282,73 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
         />
         <button
           type="button"
-          disabled={busy || !note.trim()}
-          onClick={() => void log("note", { body: note })}
-          className="btn btn-primary mt-3 min-h-11 w-full disabled:opacity-40"
+          disabled={!note.trim()}
+          onClick={stageNote}
+          className="btn mt-3 min-h-11 w-full disabled:opacity-40"
         >
-          Save note
+          Add note
         </button>
       </div>
 
-      {lastLogged && (
-        <div className="mt-3 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-dim">
-          <Check className="h-3.5 w-3.5 text-gain" strokeWidth={2} />
-          Logged {lastLogged}
+      {/* Staged draft. */}
+      {pending.length > 0 && (
+        <div className="mt-3 border border-hair">
+          <div className="flex items-center justify-between border-b border-hair px-3 py-2.5">
+            <span className="spec-label-strong">Draft · {pending.length}</span>
+            <button
+              type="button"
+              onClick={() => setPending([])}
+              disabled={busy}
+              className="spec-label transition-colors hover:text-ink disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </div>
+          <ul className="divide-y divide-hair">
+            {pending.map((event) => {
+              const meta = eventMeta(event.kind);
+              const detail = draftDetail(event);
+              return (
+                <li
+                  key={event.uid}
+                  className="flex items-start justify-between gap-3 px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className={`stamp ${toneClass(meta.tone)}`}>
+                        {meta.short}
+                      </span>
+                      <span className="spec-label-strong">{meta.label}</span>
+                    </div>
+                    {detail && (
+                      <div className="data mt-1 text-xs text-dim">{detail}</div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeDraft(event.uid)}
+                    disabled={busy}
+                    aria-label={`Remove ${meta.label}`}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center text-dim transition-colors hover:text-loss disabled:opacity-40"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="border-t border-hair p-3">
+            <button
+              type="button"
+              onClick={() => void commit()}
+              disabled={busy}
+              className="btn btn-primary min-h-11 w-full disabled:opacity-40"
+            >
+              {busy
+                ? "Saving…"
+                : `Log ${pending.length} action${pending.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
         </div>
       )}
 
@@ -201,23 +356,26 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
       <div className="mt-3 border-t border-hair">
         <ActionRow
           icon={
-            beAlready ? (
+            beSettled ? (
               <Check className="h-4 w-4 text-gain" strokeWidth={2} />
             ) : (
               <ShieldCheck className="h-4 w-4" strokeWidth={1.5} />
             )
           }
-          label={beAlready ? "Stop already at breakeven" : "Move stop to breakeven"}
+          label={
+            beAlready
+              ? "Stop already at breakeven"
+              : bePending
+                ? "Breakeven staged"
+                : "Move stop to breakeven"
+          }
           expanded={false}
-          disabled={beAlready}
+          disabled={beSettled}
           chevron={
-            beAlready ? null : <Plus className="h-4 w-4" strokeWidth={1.5} />
+            beSettled ? null : <Plus className="h-4 w-4" strokeWidth={1.5} />
           }
           onPress={() =>
-            void log("sl_moved", {
-              price: entry,
-              fromPrice: currentStop,
-            })
+            stage("sl_moved", { price: entry, fromPrice: currentStop })
           }
         />
 
@@ -246,7 +404,7 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
             className="field"
           />
           <div className="flex flex-wrap gap-1.5">
-            {!beAlready && (
+            {!beSettled && (
               <button
                 type="button"
                 onClick={() => setPrice(tidy(entry))}
@@ -281,17 +439,18 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
           />
           <button
             type="button"
-            disabled={busy}
-            onClick={() =>
-              void log("sl_moved", {
-                body: reason,
+            disabled={parsePositive(price) == null}
+            onClick={() => {
+              stage("sl_moved", {
+                body: reason || null,
                 price: parsePositive(price),
                 fromPrice: currentStop,
-              })
-            }
+              });
+              resetRow();
+            }}
             className="btn btn-primary min-h-11 w-full disabled:opacity-40"
           >
-            {busy ? "Saving…" : "Log stop move"}
+            Add stop move
           </button>
         </ActionRow>
 
@@ -352,17 +511,18 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
           />
           <button
             type="button"
-            disabled={busy}
-            onClick={() =>
-              void log("tp_moved", {
-                body: reason,
+            disabled={parsePositive(price) == null}
+            onClick={() => {
+              stage("tp_moved", {
+                body: reason || null,
                 price: parsePositive(price),
                 fromPrice: currentTp,
-              })
-            }
+              });
+              resetRow();
+            }}
             className="btn btn-primary min-h-11 w-full disabled:opacity-40"
           >
-            {busy ? "Saving…" : "Log target move"}
+            Add target move
           </button>
         </ActionRow>
 
@@ -430,17 +590,18 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
           />
           <button
             type="button"
-            disabled={busy}
-            onClick={() =>
-              void log("partial", {
-                body: reason,
+            disabled={parsePositive(size) == null}
+            onClick={() => {
+              stage("partial", {
+                body: reason || null,
                 price: parsePositive(price),
                 size: parsePositive(size),
-              })
-            }
+              });
+              resetRow();
+            }}
             className="btn btn-primary min-h-11 w-full disabled:opacity-40"
           >
-            {busy ? "Saving…" : "Log partial"}
+            Add partial
           </button>
         </ActionRow>
 
@@ -463,8 +624,10 @@ export default function TradeEventComposer({ trade }: TradeEventComposerProps) {
               <button
                 key={emotion}
                 type="button"
-                disabled={busy}
-                onClick={() => void log("emotion", { body: emotion })}
+                onClick={() => {
+                  stage("emotion", { body: emotion });
+                  setOpenRow(null);
+                }}
                 className="chip"
               >
                 {emotion}

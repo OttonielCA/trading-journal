@@ -1,15 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ProfileMenu from "@/components/ProfileMenu";
+import { whenIdle } from "@/lib/idle";
 import { BarChart3, BookOpen, List, Plus } from "lucide-react";
 
 // The quick-log form is heavy and only matters after a tap, so keep it out of
 // the initial bundle.
-const QuickLogDrawer = dynamic(() => import("@/components/QuickLogDrawer"), {
+const loadQuickLogDrawer = () => import("@/components/QuickLogDrawer");
+const QuickLogDrawer = dynamic(loadQuickLogDrawer, {
   ssr: false,
 });
 
@@ -21,6 +23,9 @@ export default function BottomNav() {
   // Stay mounted after the first open so the close transition can play out.
   const [quickLogMounted, setQuickLogMounted] = useState(false);
   const pathname = usePathname();
+
+  // Warm the drawer chunk so the first tap animates immediately.
+  useEffect(() => whenIdle(() => void loadQuickLogDrawer()), []);
 
   const tradesActive = pathname === "/trades" || pathname.startsWith("/trades/");
   const journalActive = pathname === "/";

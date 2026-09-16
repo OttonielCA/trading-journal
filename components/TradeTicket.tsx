@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { Trade } from "@/lib/db";
-import { getTradeOutcome } from "@/lib/trade-status";
+import { getTradeOutcome, getTradeStage } from "@/lib/trade-status";
 import { formatTradeDateTime } from "@/lib/dates";
 import { formatPrice } from "@/components/analytics/format";
 
@@ -24,6 +24,7 @@ export default function TradeTicket({
 }) {
   const router = useRouter();
   const outcome = getTradeOutcome(trade);
+  const stage = getTradeStage(trade);
   const dateStr = formatTradeDateTime(trade.entry_time, timeZone);
 
   const pnl = trade.pnl;
@@ -53,7 +54,11 @@ export default function TradeTicket({
           >
             {trade.direction}
           </span>
-          {outcome === "open" && <span className="stamp text-be">Open</span>}
+          {stage === "open" && <span className="stamp text-be">Open</span>}
+          {stage === "planned" && <span className="stamp text-dim">Planned</span>}
+          {stage === "not_entered" && (
+            <span className="stamp text-dim">No Entry</span>
+          )}
         </div>
         <span
           className={`data shrink-0 text-lg font-semibold ${

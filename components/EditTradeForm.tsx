@@ -1,7 +1,7 @@
 "use client";
 
 import { editTrade } from "@/app/actions";
-import { Trade } from "@/lib/db";
+import { Trade, TradeStatus } from "@/lib/db";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -19,6 +19,11 @@ const TIMEFRAMES = ["M5", "M15", "M30", "H1", "H4", "D1"];
 const SESSIONS = ["Asian", "London", "New York", "Overlap"];
 const SETUPS = ["Breakout", "Pullback", "Reversal", "Continuation", "Range"];
 const EMOTIONS = ["Calm", "Confident", "Anxious", "Fearful", "FOMO", "Revenge"];
+const STATUS_OPTIONS: { value: TradeStatus; label: string }[] = [
+  { value: "planned", label: "Planned" },
+  { value: "entered", label: "Entered" },
+  { value: "not_entered", label: "No Entry" },
+];
 
 function Field({
   label,
@@ -46,6 +51,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
   const [direction, setDirection] = useState<"long" | "short">(
     trade.direction
   );
+  const [status, setStatus] = useState<TradeStatus>(trade.status ?? "entered");
   const [lotSize, setLotSize] = useState(
     trade.lot_size !== null && trade.lot_size !== undefined
       ? String(trade.lot_size)
@@ -78,6 +84,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
     // when it's off so the server can clear a previously saved exit time.
     const exitUnix = showExitTime ? fromLocalDatetimeInput(exitTime) : null;
     formData.set("exit_time", exitUnix != null ? String(exitUnix) : "");
+    formData.set("status", status);
 
     await editTrade(trade.id!, formData);
     toast.success(`Trade #${trade.id} updated`);
@@ -127,6 +134,27 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
           </div>
         </div>
 
+        <div>
+          <label className="spec-label mb-2 block">Status</label>
+          <div className="grid grid-cols-3 border border-hair">
+            {STATUS_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setStatus(option.value)}
+                data-active={status === option.value}
+                className="min-h-11 border-l border-hair font-mono text-xs uppercase tracking-[0.14em] text-dim transition-colors first:border-l-0 data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-dim">
+            Planned = waiting for entry. No Entry = a valid setup that never
+            triggered.
+          </p>
+        </div>
+
         <Field label="Entry Date / Time" htmlFor="entry_time">
           <input
             type="datetime-local"
@@ -137,30 +165,34 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
           />
         </Field>
 
-        <button
-          type="button"
-          onClick={() => setShowExitTime((v) => !v)}
-          className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
-        >
-          <span
-            className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
-            aria-hidden
-          >
-            {showExitTime ? "✓" : ""}
-          </span>
-          <span className="spec-label-strong">Set exit time</span>
-        </button>
+        {status === "entered" && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowExitTime((v) => !v)}
+              className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
+            >
+              <span
+                className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
+                aria-hidden
+              >
+                {showExitTime ? "✓" : ""}
+              </span>
+              <span className="spec-label-strong">Set exit time</span>
+            </button>
 
-        {showExitTime && (
-          <Field label="Exit Date / Time" htmlFor="exit_time">
-            <input
-              type="datetime-local"
-              id="exit_time"
-              value={exitTime}
-              onChange={(e) => setExitTime(e.target.value)}
-              className="field"
-            />
-          </Field>
+            {showExitTime && (
+              <Field label="Exit Date / Time" htmlFor="exit_time">
+                <input
+                  type="datetime-local"
+                  id="exit_time"
+                  value={exitTime}
+                  onChange={(e) => setExitTime(e.target.value)}
+                  className="field"
+                />
+              </Field>
+            )}
+          </>
         )}
 
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
@@ -176,16 +208,18 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
             />
           </Field>
 
-          <Field label="Exit Price" htmlFor="exit_price" optional>
-            <input
-              type="number"
-              id="exit_price"
-              name="exit_price"
-              step="0.0001"
-              defaultValue={trade.exit_price ?? ""}
-              className="field"
-            />
-          </Field>
+          {status === "entered" && (
+            <Field label="Exit Price" htmlFor="exit_price" optional>
+              <input
+                type="number"
+                id="exit_price"
+                name="exit_price"
+                step="0.0001"
+                defaultValue={trade.exit_price ?? ""}
+                className="field"
+              />
+            </Field>
+          )}
 
           <div>
             <label htmlFor="lot_size" className="spec-label mb-2 block">

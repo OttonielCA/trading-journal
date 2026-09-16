@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
-import { getTrades, getStats } from "@/lib/db";
+import { getTrades, getTradeCount, getStats } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import { TZ_COOKIE, parseTimeZoneCookie } from "@/lib/dates";
-import TradeList from "@/components/TradeList";
+import TradeHistory from "@/components/TradeHistory";
 import StatsBar from "@/components/StatsBar";
 import PageTransition from "@/components/PageTransition";
 
@@ -13,8 +13,11 @@ export default async function TradesPage() {
   const timeZone = parseTimeZoneCookie(
     (await cookies()).get(TZ_COOKIE)?.value
   );
-  const trades = await getTrades(user.id, 100);
-  const stats = await getStats(user.id, 30);
+  const [trades, total, stats] = await Promise.all([
+    getTrades(user.id, 20),
+    getTradeCount(user.id),
+    getStats(user.id, 30),
+  ]);
 
   return (
     <PageTransition className="bg-page text-ink">
@@ -22,12 +25,9 @@ export default async function TradesPage() {
         <StatsBar stats={stats} mode="horizontal" />
 
         <div className="mt-12">
-          <div className="mb-5 spec-label-strong">
-            Trade History · {trades.length}
-          </div>
-          <TradeList
-            trades={trades}
-            showViewAllButton={false}
+          <TradeHistory
+            initialTrades={trades}
+            initialTotal={total}
             timeZone={timeZone}
           />
         </div>

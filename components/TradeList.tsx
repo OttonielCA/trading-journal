@@ -5,7 +5,7 @@ import type { Trade } from "@/lib/db";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
-import { getTradeOutcome } from "@/lib/trade-status";
+import { getTradeOutcome, getTradeStage } from "@/lib/trade-status";
 import { formatTradeDateTime } from "@/lib/dates";
 import TradeTicket from "@/components/TradeTicket";
 import SwipeRow from "@/components/SwipeRow";
@@ -15,10 +15,14 @@ import { formatPrice } from "@/components/analytics/format";
 interface TradeListProps {
   trades: Trade[];
   showViewAllButton?: boolean;
+  /** Render the list's own "Recent Trades" header (off when a parent supplies one). */
+  showHeader?: boolean;
   /** Viewer's IANA timezone (from the server) for display formatting. */
   timeZone?: string;
   /** Enable swipe-to-edit/delete on the mobile ticket list. */
   swipeActions?: boolean;
+  /** Called after a delete with the removed id; lets a paged list update locally. */
+  onDeleted?: (id: number) => void;
 }
 
 function outcomeText(outcome: string): string {
@@ -32,8 +36,10 @@ function outcomeText(outcome: string): string {
 export default function TradeList({
   trades,
   showViewAllButton = true,
+  showHeader = true,
   timeZone,
   swipeActions = true,
+  onDeleted,
 }: TradeListProps) {
   const router = useRouter();
   const [openId, setOpenId] = useState<number | null>(null);
@@ -50,17 +56,19 @@ export default function TradeList({
 
   return (
     <>
-      <div className="mb-5 flex items-center justify-between">
-        <span className="spec-label-strong">Recent Trades</span>
-        {showViewAllButton && (
-          <Link
-            href="/trades"
-            className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink"
-          >
-            View all →
-          </Link>
-        )}
-      </div>
+      {showHeader && (
+        <div className="mb-5 flex items-center justify-between">
+          <span className="spec-label-strong">Recent Trades</span>
+          {showViewAllButton && (
+            <Link
+              href="/trades"
+              className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink"
+            >
+              View all →
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Desktop: spec-sheet table */}
       <table className="hidden w-full table-fixed border-collapse text-sm sm:table">
@@ -88,6 +96,7 @@ export default function TradeList({
         <tbody>
           {trades.map((trade) => {
             const outcome = getTradeOutcome(trade);
+            const stage = getTradeStage(trade);
             const dateStr = formatTradeDateTime(trade.entry_time, timeZone);
             return (
               <tr
@@ -97,7 +106,15 @@ export default function TradeList({
               >
                 <td className="py-3.5 font-mono text-xs text-dim">{dateStr}</td>
                 <td className="py-3.5 font-heading font-bold tracking-tight">
-                  {trade.symbol}
+                  <span className="flex items-center gap-2">
+                    {trade.symbol}
+                    {stage === "planned" && (
+                      <span className="stamp stamp-xs text-dim">Planned</span>
+                    )}
+                    {stage === "not_entered" && (
+                      <span className="stamp stamp-xs text-dim">No Entry</span>
+                    )}
+                  </span>
                 </td>
                 <td
                   className={`py-3.5 font-mono text-[11px] uppercase ${
@@ -199,8 +216,10 @@ export default function TradeList({
         tradeId={deleteTarget?.id ?? 0}
         label={deleteTarget?.symbol ?? ""}
         onDeleted={() => {
+          const deletedId = deleteTarget?.id;
           setDeleteTarget(null);
-          router.refresh();
+          if (deletedId != null && onDeleted) onDeleted(deletedId);
+          else router.refresh();
         }}
       />
     </>

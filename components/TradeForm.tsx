@@ -63,6 +63,7 @@ interface FormSnapshot {
   exitTime: string;
   showExitTime: boolean;
   followedPlan: boolean;
+  planned: boolean;
   riskPercent: string;
   timeframe: string;
   session: string;
@@ -106,6 +107,7 @@ export default function TradeForm({
   const [tags, setTags] = useState("");
   const [notes, setNotes] = useState("");
   const [followedPlan, setFollowedPlan] = useState(true);
+  const [planned, setPlanned] = useState(false);
   const [entryTime, setEntryTime] = useState("");
   const [exitTime, setExitTime] = useState("");
   const [showExitTime, setShowExitTime] = useState(false);
@@ -183,6 +185,7 @@ export default function TradeForm({
     formRef.current?.reset();
     setDirection("long");
     setContextOpen(false);
+    setPlanned(false);
     setStopLossPrice("");
     setTakeProfitPrice("");
     setChartUrl("");
@@ -192,7 +195,9 @@ export default function TradeForm({
     setEntryTime(resetInput);
     setExitTime(resetInput);
     setShowExitTime(false);
-    toast.success("Trade logged", { description: loggedSymbol.toUpperCase() });
+    toast.success(planned ? "Plan logged" : "Trade logged", {
+      description: loggedSymbol.toUpperCase(),
+    });
     onSaved?.();
   }
 
@@ -225,6 +230,7 @@ export default function TradeForm({
     setTags(snapshot.tags);
     setNotes(snapshot.notes);
     setFollowedPlan(snapshot.followedPlan);
+    setPlanned(snapshot.planned);
     setShowExitTime(snapshot.showExitTime);
     setEntryTime(snapshot.entryTime);
     setExitTime(snapshot.exitTime);
@@ -257,6 +263,7 @@ export default function TradeForm({
       exitTime,
       showExitTime,
       followedPlan,
+      planned,
       riskPercent,
       timeframe,
       session,
@@ -283,6 +290,7 @@ export default function TradeForm({
     setNotes("");
     setDirection("long");
     setFollowedPlan(true);
+    setPlanned(false);
     setShowExitTime(false);
     const resetInput = toLocalDatetimeInput(Math.floor(Date.now() / 1000));
     setEntryTime(resetInput);
@@ -379,33 +387,37 @@ export default function TradeForm({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setShowExitTime((v) => !v)}
-        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
-      >
-        <span
-          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
-          aria-hidden
-        >
-          {showExitTime ? "✓" : ""}
-        </span>
-        <span className="spec-label-strong">Set exit time</span>
-      </button>
+      {!planned && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShowExitTime((v) => !v)}
+            className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
+          >
+            <span
+              className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
+              aria-hidden
+            >
+              {showExitTime ? "✓" : ""}
+            </span>
+            <span className="spec-label-strong">Set exit time</span>
+          </button>
 
-      {showExitTime && (
-        <div>
-          <label htmlFor={`${uid}-exit_time`} className="spec-label mb-2 block">
-            Exit Time <span className="text-dim">/ local</span>
-          </label>
-          <input
-            type="datetime-local"
-            id={`${uid}-exit_time`}
-            value={exitTime}
-            onChange={(e) => setExitTime(e.target.value)}
-            className="field"
-          />
-        </div>
+          {showExitTime && (
+            <div>
+              <label htmlFor={`${uid}-exit_time`} className="spec-label mb-2 block">
+                Exit Time <span className="text-dim">/ local</span>
+              </label>
+              <input
+                type="datetime-local"
+                id={`${uid}-exit_time`}
+                value={exitTime}
+                onChange={(e) => setExitTime(e.target.value)}
+                className="field"
+              />
+            </div>
+          )}
+        </>
       )}
 
       <div className="grid grid-cols-2 gap-3">
@@ -541,6 +553,25 @@ export default function TradeForm({
 
       <button
         type="button"
+        onClick={() => {
+          if (!planned) setShowExitTime(false);
+          setPlanned((v) => !v);
+        }}
+        data-active={planned}
+        className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors data-[active=true]:border-ink data-[active=true]:bg-ink/5"
+      >
+        <span
+          className="flex h-5 w-5 items-center justify-center border border-hair-strong text-ink"
+          aria-hidden
+        >
+          {planned ? "✓" : ""}
+        </span>
+        <span className="spec-label-strong">Waiting for entry</span>
+        {planned && <span className="stamp ml-auto text-dim">Plan</span>}
+      </button>
+
+      <button
+        type="button"
         onClick={() => setFollowedPlan((v) => !v)}
         className="flex w-full items-center gap-3 border border-hair px-3 py-3 text-left transition-colors"
       >
@@ -645,23 +676,25 @@ export default function TradeForm({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor={`${uid}-exit_price`}
-              className="spec-label mb-2 block"
-            >
-              Exit <span className="text-dim">/ opt</span>
-            </label>
-            <input
-              type="number"
-              id={`${uid}-exit_price`}
-              name="exit_price"
-              inputMode="decimal"
-              step="0.0001"
-              placeholder="—"
-              className="field"
-            />
-          </div>
+          {!planned && (
+            <div>
+              <label
+                htmlFor={`${uid}-exit_price`}
+                className="spec-label mb-2 block"
+              >
+                Exit <span className="text-dim">/ opt</span>
+              </label>
+              <input
+                type="number"
+                id={`${uid}-exit_price`}
+                name="exit_price"
+                inputMode="decimal"
+                step="0.0001"
+                placeholder="—"
+                className="field"
+              />
+            </div>
+          )}
 
           <div className="col-span-2 @4xl:col-span-1">
             <label
@@ -715,6 +748,7 @@ export default function TradeForm({
         </div>
 
         {followedPlan && <input type="hidden" name="followed_plan" value="on" />}
+        {planned && <input type="hidden" name="status" value="planned" />}
 
         {showAll && (
           <div className="mt-5 space-y-5 border-t border-hair pt-5">
@@ -760,7 +794,7 @@ export default function TradeForm({
             type="submit"
             className="btn btn-primary min-h-12 flex-1 sm:flex-none sm:px-8"
           >
-            Save Trade
+            {planned ? "Save Plan" : "Save Trade"}
           </button>
           {!showAll && (
             <button

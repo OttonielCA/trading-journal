@@ -4,15 +4,21 @@ import { revalidatePath } from "next/cache";
 import {
   createTrade,
   getTradeById,
+  getTrades,
   updateTrade,
   deleteTrade,
   getRecentSymbols,
   createTradeEvent,
+  createTradeEvents,
   getTradeEvents,
+  getTradeEventById,
+  updateTradeEvent as updateTradeEventRow,
   deleteTradeEvent,
+  deleteTradeEvents,
   type Trade,
   type TradeEvent,
   type TradeEventKind,
+  type TradeStatus,
 } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import { eventMeta, EVENT_KINDS } from "@/lib/events";
@@ -44,9 +50,20 @@ function optionalUnix(formData: FormData, name: string): number | null {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
 }
 
+const TRADE_STATUSES: TradeStatus[] = ["planned", "entered", "not_entered"];
+
+/** The submitted lifecycle status, falling back when absent/unknown. */
+function readTradeStatus(formData: FormData, fallback: TradeStatus): TradeStatus {
+  const raw = formData.get("status");
+  return typeof raw === "string" && (TRADE_STATUSES as string[]).includes(raw)
+    ? (raw as TradeStatus)
+    : fallback;
+}
+
 function buildTrade(
   formData: FormData,
-  entryTime: number
+  entryTime: number,
+  existingStatus: TradeStatus = "entered"
 ): BuiltTrade | { error: string } {
   const symbol = formData.get("symbol");
   const direction = formData.get("direction");
@@ -66,11 +83,17 @@ function buildTrade(
   const riskPercent = optionalNumber(formData, "risk_percent");
   const normalized = normalizeSymbol(symbol);
 
+  // A planned / no-entry setup can never carry an exit; and any exit means the
+  // trade was entered, so the two can't disagree.
+  let status = readTradeStatus(formData, existingStatus);
+  if (exitPrice != null) status = "entered";
+  const activeExit = status === "entered" ? exitPrice : null;
+
   const metrics = computeMetrics({
     symbol: normalized,
     direction,
     entry_price: entryPrice,
-    exit_price: exitPrice,
+    exit_price: activeExit,
     lot_size: optionalNumber(formData, "lot_size"),
     stop_loss_price: optionalNumber(formData, "stop_loss_price"),
     take_profit_price: optionalNumber(formData, "take_profit_price"),
@@ -82,8 +105,9 @@ function buildTrade(
   return {
     symbol: normalized,
     direction,
+    status,
     entry_price: entryPrice,
-    exit_price: exitPrice,
+    exit_price: activeExit,
     position_size: optionalNumber(formData, "position_size"),
     lot_size: optionalNumber(formData, "lot_size"),
     stop_loss_price: optionalNumber(formData, "stop_loss_price"),
@@ -122,7 +146,12 @@ export async function addTrade(formData: FormData) {
   });
   await createTradeEvent(user.id, {
     trade_id: id,
-    kind: "opened",
+    kind:
+      trade.status === "planned"
+        ? "planned"
+        : trade.status === "not_entered"
+          ? "not_entered"
+          : "opened",
     price: trade.entry_price,
   });
   revalidatePath("/");
@@ -133,8 +162,10 @@ export async function addTrade(formData: FormData) {
 export async function editTrade(id: number, formData: FormData) {
   const user = await requireUser();
   const now = Math.floor(Date.now() / 1000);
+  const existing = await getTradeById(user.id, id);
+  if (!existing) return;
   const entryTime = optionalUnix(formData, "entry_time") ?? now;
-  const trade = buildTrade(formData, entryTime);
+  const trade = buildTrade(formData, entryTime, existing.status ?? "entered");
   if ("error" in trade) return;
 
   let exitTime: number | null = null;
@@ -145,8 +176,7 @@ export async function editTrade(id: number, formData: FormData) {
       exitTime = optionalUnix(formData, "exit_time");
     } else {
       // Other callers may omit it entirely; keep whatever the trade had.
-      const existing = await getTradeById(user.id, id);
-      exitTime = existing?.exit_time ?? now;
+      exitTime = existing.exit_time ?? now;
     }
   }
 
@@ -170,7 +200,7 @@ export async function editTrade(id: number, formData: FormData) {
 export async function closeTrade(id: number, exitPrice: number) {
   const user = await requireUser();
   const trade = await getTradeById(user.id, id);
-  if (!trade || trade.exit_price != null) return;
+  if (!trade || trade.status !== "entered" || trade.exit_price != null) return;
   if (!Number.isFinite(exitPrice) || exitPrice <= 0) return;
 
   const metrics = computeMetrics({
@@ -200,6 +230,74 @@ export async function closeTrade(id: number, exitPrice: number) {
   revalidatePath("/trades");
   revalidatePath("/analytics");
   revalidatePath(`/trades/${id}`);
+}
+
+/**
+ * One-tap entry: turn a planned setup into a live position at its planned
+ * price, stamping the fill at "now". No prompt — the trade can be edited after
+ * if the fill differed.
+ */
+export async function markTradeEntered(id: number) {
+  const user = await requireUser();
+  const trade = await getTradeById(user.id, id);
+  if (!trade || trade.status !== "planned") return;
+
+  await updateTrade(user.id, id, {
+    status: "entered",
+    entry_time: Math.floor(Date.now() / 1000),
+  });
+  await createTradeEvent(user.id, {
+    trade_id: id,
+    kind: "opened",
+    price: trade.entry_price,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/trades");
+  revalidatePath("/analytics");
+  revalidatePath(`/trades/${id}`);
+}
+
+/**
+ * Archive a planned setup the market never triggered. It stays in the journal
+ * as a "good setup, no entry" record (and feeds setup-pipeline analytics); the
+ * edit form can restore it to planned if that was a mistake.
+ */
+export async function cancelPlannedTrade(id: number) {
+  const user = await requireUser();
+  const trade = await getTradeById(user.id, id);
+  if (!trade || trade.status !== "planned") return;
+
+  await updateTrade(user.id, id, { status: "not_entered" });
+  await createTradeEvent(user.id, {
+    trade_id: id,
+    kind: "not_entered",
+    price: trade.entry_price,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/trades");
+  revalidatePath("/analytics");
+  revalidatePath(`/trades/${id}`);
+}
+
+/**
+ * A page of the trade history for the client's infinite scroll. `hasMore` is
+ * derived from a full page coming back, so the caller just keeps fetching
+ * until it's false.
+ */
+export async function fetchTrades(input: { offset: number; limit: number }) {
+  const user = await requireUser();
+  const offset =
+    Number.isFinite(input.offset) && input.offset > 0
+      ? Math.floor(input.offset)
+      : 0;
+  const limit =
+    Number.isFinite(input.limit) && input.limit > 0
+      ? Math.min(Math.floor(input.limit), 500)
+      : 20;
+  const trades = await getTrades(user.id, limit, offset);
+  return { trades, hasMore: trades.length === limit };
 }
 
 function isPositive(n: number | null | undefined): n is number {
@@ -246,8 +344,7 @@ async function resyncMirrors(userId: string, trade: Trade) {
   await updateTrade(userId, trade.id, mirrorsFromEvents(trade, events));
 }
 
-export interface AddTradeEventInput {
-  tradeId: number;
+export interface TradeEventDraft {
   kind: TradeEventKind;
   body?: string | null;
   price?: number | null;
@@ -255,27 +352,36 @@ export interface AddTradeEventInput {
   size?: number | null;
 }
 
-/**
- * Append a management event to an open (or closed) trade and refresh its
- * display mirrors. Returns a result so the client can surface validation.
- */
-export async function addTradeEvent(
-  input: AddTradeEventInput
-): Promise<{ ok: boolean; error?: string; id?: number }> {
-  const user = await requireUser();
-  const trade = await getTradeById(user.id, input.tradeId);
-  if (!trade) return { ok: false, error: "Trade not found" };
-  if (!(input.kind in EVENT_KINDS)) {
+export interface AddTradeEventInput extends TradeEventDraft {
+  tradeId: number;
+  /** Unix seconds; omit to stamp the event at server "now". */
+  createdAt?: number | null;
+}
+
+export interface AddTradeEventsInput {
+  tradeId: number;
+  events: TradeEventDraft[];
+  /** Unix seconds applied to the whole batch; omit for server "now". */
+  createdAt?: number | null;
+}
+
+/** Validate one draft against the trade it belongs to. */
+function normalizeEvent(
+  trade: Trade,
+  draft: TradeEventDraft,
+  breakevenStaged: boolean
+): { ok: true; event: TradeEvent } | { ok: false; error: string } {
+  if (!(draft.kind in EVENT_KINDS)) {
     return { ok: false, error: "Unknown event type" };
   }
 
-  const meta = eventMeta(input.kind);
-  const body = input.body?.trim() || null;
-  const price = isPositive(input.price) ? input.price : null;
-  const size = isPositive(input.size) ? input.size : null;
+  const meta = eventMeta(draft.kind);
+  const body = draft.body?.trim() || null;
+  const price = isPositive(draft.price) ? draft.price : null;
+  const size = isPositive(draft.size) ? draft.size : null;
 
   const needsBody =
-    input.kind === "note" || input.kind === "emotion" || input.kind === "thesis";
+    draft.kind === "note" || draft.kind === "emotion" || draft.kind === "thesis";
   if (needsBody && !body) return { ok: false, error: "Add a note first" };
   if (meta.requiresPrice && price == null) {
     return { ok: false, error: "A price is required" };
@@ -284,29 +390,165 @@ export async function addTradeEvent(
     return { ok: false, error: "A size is required" };
   }
   if (
-    input.kind === "sl_moved" &&
+    draft.kind === "sl_moved" &&
     price != null &&
     price === trade.entry_price &&
-    trade.breakeven_moved
+    (trade.breakeven_moved || breakevenStaged)
   ) {
     return { ok: false, error: "Stop is already at breakeven" };
   }
 
-  const eventId = await createTradeEvent(user.id, {
-    trade_id: input.tradeId,
-    kind: input.kind,
+  return {
+    ok: true,
+    event: {
+      trade_id: trade.id!,
+      kind: draft.kind,
+      body,
+      price,
+      from_price: draft.fromPrice ?? null,
+      size,
+    },
+  };
+}
+
+const REVALIDATE_TRADE_PATHS = ["/", "/trades", "/analytics"] as const;
+
+function revalidateTrade(id: number) {
+  for (const path of REVALIDATE_TRADE_PATHS) revalidatePath(path);
+  revalidatePath(`/trades/${id}`);
+}
+
+/**
+ * Append one or more management events to a trade in a single batch (all or
+ * nothing) and refresh its display mirrors. Returns a result so the client can
+ * surface validation. Callers decide when logging is appropriate: the trade
+ * page locks the composer once a trade is closed, while edit mode keeps it open
+ * so past sessions can be corrected.
+ */
+export async function addTradeEvents(
+  input: AddTradeEventsInput
+): Promise<{ ok: boolean; error?: string; ids?: number[] }> {
+  const user = await requireUser();
+  const trade = await getTradeById(user.id, input.tradeId);
+  if (!trade) return { ok: false, error: "Trade not found" };
+  if (input.events.length === 0) return { ok: false, error: "Nothing to log" };
+
+  const createdAt = isPositive(input.createdAt)
+    ? Math.floor(input.createdAt)
+    : Math.floor(Date.now() / 1000);
+
+  const events: TradeEvent[] = [];
+  let breakevenStaged = false;
+  for (const draft of input.events) {
+    const normalized = normalizeEvent(trade, draft, breakevenStaged);
+    if (!normalized.ok) return normalized;
+    events.push({ ...normalized.event, created_at: createdAt });
+    if (
+      draft.kind === "sl_moved" &&
+      isPositive(draft.price) &&
+      draft.price === trade.entry_price
+    ) {
+      breakevenStaged = true;
+    }
+  }
+
+  const ids = await createTradeEvents(user.id, events);
+  await resyncMirrors(user.id, trade);
+  revalidateTrade(trade.id!);
+  return { ok: true, ids };
+}
+
+/** Single-event convenience wrapper around {@link addTradeEvents}. */
+export async function addTradeEvent(
+  input: AddTradeEventInput
+): Promise<{ ok: boolean; error?: string; id?: number }> {
+  const res = await addTradeEvents({
+    tradeId: input.tradeId,
+    events: [
+      {
+        kind: input.kind,
+        body: input.body,
+        price: input.price,
+        fromPrice: input.fromPrice,
+        size: input.size,
+      },
+    ],
+    createdAt: input.createdAt,
+  });
+  if (!res.ok) return { ok: false, error: res.error };
+  return { ok: true, id: res.ids?.[0] };
+}
+
+/** User-authored event kinds the management editor may rewrite. Lifecycle
+ * markers (`opened` / `closed`) stay read-only so exit/entry math can't drift. */
+const EDITABLE_EVENT_KINDS: TradeEventKind[] = [
+  "note",
+  "emotion",
+  "thesis",
+  "sl_moved",
+  "tp_moved",
+  "partial",
+  "size_changed",
+];
+
+export interface UpdateTradeEventInput {
+  eventId: number;
+  body?: string | null;
+  price?: number | null;
+  fromPrice?: number | null;
+  size?: number | null;
+  /** Unix seconds; omit to leave the event's recorded time untouched. */
+  createdAt?: number | null;
+}
+
+/** Rewrite an existing management event and refresh the trade's mirrors. */
+export async function updateTradeEvent(
+  input: UpdateTradeEventInput
+): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireUser();
+  const existing = await getTradeEventById(user.id, input.eventId);
+  if (!existing) return { ok: false, error: "Event not found" };
+  if (!EDITABLE_EVENT_KINDS.includes(existing.kind)) {
+    return { ok: false, error: "This entry can't be edited" };
+  }
+
+  const trade = await getTradeById(user.id, existing.trade_id);
+  if (!trade) return { ok: false, error: "Trade not found" };
+
+  const meta = eventMeta(existing.kind);
+  const body = input.body?.trim() || null;
+  const price = isPositive(input.price) ? input.price : null;
+  const size = isPositive(input.size) ? input.size : null;
+  const fromPrice = isPositive(input.fromPrice) ? input.fromPrice : null;
+
+  const needsBody =
+    existing.kind === "note" ||
+    existing.kind === "emotion" ||
+    existing.kind === "thesis";
+  if (needsBody && !body) return { ok: false, error: "Add a note first" };
+  if (meta.requiresPrice && price == null) {
+    return { ok: false, error: "A price is required" };
+  }
+  if (meta.requiresSize && size == null) {
+    return { ok: false, error: "A size is required" };
+  }
+
+  await updateTradeEventRow(user.id, input.eventId, {
     body,
     price,
-    from_price: input.fromPrice ?? null,
+    from_price: fromPrice,
     size,
+    created_at: isPositive(input.createdAt)
+      ? Math.floor(input.createdAt)
+      : undefined,
   });
   await resyncMirrors(user.id, trade);
 
   revalidatePath("/");
   revalidatePath("/trades");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${input.tradeId}`);
-  return { ok: true, id: eventId };
+  revalidatePath(`/trades/${existing.trade_id}`);
+  return { ok: true };
 }
 
 /** Delete an event and recompute the trade's mirrors from what remains. */
@@ -322,6 +564,23 @@ export async function removeTradeEvent(eventId: number) {
   revalidatePath("/trades");
   revalidatePath("/analytics");
   revalidatePath(`/trades/${tradeId}`);
+}
+
+/** Delete a logged batch and recompute each affected trade's mirrors once. */
+export async function removeTradeEvents(eventIds: number[]) {
+  const user = await requireUser();
+  if (eventIds.length === 0) return;
+
+  const tradeIds = await deleteTradeEvents(user.id, eventIds);
+  for (const tradeId of tradeIds) {
+    const trade = await getTradeById(user.id, tradeId);
+    if (trade) await resyncMirrors(user.id, trade);
+    revalidatePath(`/trades/${tradeId}`);
+  }
+
+  revalidatePath("/");
+  revalidatePath("/trades");
+  revalidatePath("/analytics");
 }
 
 export async function removeTrade(id: number) {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LogOut } from "lucide-react";
 import { getAccountProfile, signOut } from "@/app/(auth)/login/actions";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useDeferredOpen } from "@/hooks/use-deferred-open";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,8 @@ export default function ProfileMenuPanel({
 }) {
   const [email, setEmail] = useState<string | null>(null);
   const isMobile = useIsMobile();
+  // Mount closed first so the lazy panel's enter animation plays on first tap.
+  const panelOpen = useDeferredOpen(open);
 
   useEffect(() => {
     if (!open || email !== null) return;
@@ -74,7 +77,7 @@ export default function ProfileMenuPanel({
   );
 
   return isMobile ? (
-    <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
+    <Drawer open={panelOpen} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent className="border-t border-hair bg-panel text-ink">
         <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
           <span className="spec-label-strong">Account</span>
@@ -89,7 +92,7 @@ export default function ProfileMenuPanel({
       </DrawerContent>
     </Drawer>
   ) : (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={panelOpen} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 border border-hair bg-panel p-0 sm:max-w-md">
         <DialogHeader className="border-b border-hair px-5 py-4 text-left">
           <span className="spec-label-strong">Account</span>

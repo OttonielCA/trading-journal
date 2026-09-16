@@ -1,4 +1,4 @@
-import type { ManagementFlags, Trade } from "./db";
+import type { ManagementFlags, PipelineTrade, Trade } from "./db";
 import { getTradeOutcome, WIN_THRESHOLD_R } from "./trade-status";
 import {
   MANAGEMENT_STYLES,
@@ -675,5 +675,75 @@ export function disciplineStats(trades: Trade[]): DisciplineStats {
     withRiskPct: withRisk / total,
     planFollowedPct: followed / total,
     avgRiskPercent: mean(risks),
+  };
+}
+
+export interface SetupPipelineRow {
+  setup: string;
+  /** Entered + closed trades with this setup label. */
+  executed: number;
+  wins: number;
+  winRate: number;
+  /** Planned setups still waiting for entry. */
+  waiting: number;
+  /** Setups archived without a fill. */
+  noEntry: number;
+}
+
+export interface SetupPipeline {
+  waiting: number;
+  noEntry: number;
+  executed: number;
+  rows: SetupPipelineRow[];
+}
+
+/**
+ * Cross-references executed trades with planned / no-entry setups by setup
+ * label. This is the seed of "what does a good setup look like": a setup the
+ * trader keeps planning but rarely fills shows up as high noEntry vs low
+ * executed, while a setup with a strong win rate earns its keep.
+ */
+export function setupPipeline(
+  closed: Trade[],
+  pending: PipelineTrade[]
+): SetupPipeline {
+  const map = new Map<string, SetupPipelineRow>();
+  const keyOf = (setup?: string | null) =>
+    setup && setup.trim() ? setup.trim() : "Unlabeled";
+  const row = (key: string): SetupPipelineRow => {
+    let r = map.get(key);
+    if (!r) {
+      r = { setup: key, executed: 0, wins: 0, winRate: 0, waiting: 0, noEntry: 0 };
+      map.set(key, r);
+    }
+    return r;
+  };
+
+  const closedRows = closedTrades(closed);
+  for (const t of closedRows) {
+    const r = row(keyOf(t.setup_type));
+    r.executed++;
+    if (getTradeOutcome(t) === "win") r.wins++;
+  }
+  for (const t of pending) {
+    const r = row(keyOf(t.setup_type));
+    if (t.status === "planned") r.waiting++;
+    else if (t.status === "not_entered") r.noEntry++;
+  }
+
+  const rows = [...map.values()].map((r) => ({
+    ...r,
+    winRate: r.executed > 0 ? r.wins / r.executed : 0,
+  }));
+  rows.sort(
+    (a, b) =>
+      b.executed + b.noEntry + b.waiting - (a.executed + a.noEntry + a.waiting)
+  );
+
+  return {
+    waiting: pending.filter((t) => t.status === "planned").length,
+    noEntry: pending.filter((t) => t.status === "not_entered").length,
+    executed: closedRows.length,
+    rows,
   };
 }

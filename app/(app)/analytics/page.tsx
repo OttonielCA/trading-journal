@@ -1,4 +1,4 @@
-import { getAnalyticsTrades, getManagementTrades } from "@/lib/db";
+import { getAnalyticsTrades, getManagementTrades, getPipelineTrades } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import PageTransition from "@/components/PageTransition";
 import AnalyticsDashboard from "@/components/analytics/AnalyticsDashboard";
@@ -7,9 +7,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
   const user = await requireUser();
-  const [trades, managementFlags] = await Promise.all([
+  const [trades, managementFlags, pipelineTrades] = await Promise.all([
     getAnalyticsTrades(user.id, 5000),
     getManagementTrades(user.id),
+    getPipelineTrades(user.id),
   ]);
 
   return (
@@ -18,6 +19,7 @@ export default async function AnalyticsPage() {
         <AnalyticsDashboard
           trades={trades}
           managementFlags={managementFlags}
+          pipelineTrades={pipelineTrades}
         />
       </div>
     </PageTransition>

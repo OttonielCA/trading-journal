@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import type { ManagementFlags, Trade } from "@/lib/db";
+import type { ManagementFlags, PipelineTrade, Trade } from "@/lib/db";
 import { managementStyle, type ManagementStyle } from "@/lib/events";
 import {
   BREAKDOWN_DIMENSIONS,
@@ -17,6 +17,7 @@ import {
   holdTimeStats,
   managementStats,
   rDistribution,
+  setupPipeline,
   type BreakdownDimension,
   type TimeRange,
 } from "@/lib/analytics";
@@ -30,15 +31,18 @@ import DailyPnlCalendar from "./DailyPnlCalendar";
 import RDistribution from "./RDistribution";
 import BreakdownTable from "./BreakdownTable";
 import DisciplinePanel from "./DisciplinePanel";
+import SetupPipelinePanel from "./SetupPipelinePanel";
 
 const subscribeNoop = () => () => {};
 
 export default function AnalyticsDashboard({
   trades,
   managementFlags,
+  pipelineTrades,
 }: {
   trades: Trade[];
   managementFlags: ManagementFlags[];
+  pipelineTrades: PipelineTrade[];
 }) {
   const [range, setRange] = useState<TimeRange>("30D");
   const [dim, setDim] = useState<BreakdownDimension>("symbol");
@@ -77,6 +81,10 @@ export default function AnalyticsDashboard({
     [filtered, timeZone]
   );
   const rdist = useMemo(() => rDistribution(filtered), [filtered]);
+  const pipeline = useMemo(
+    () => setupPipeline(trades, pipelineTrades),
+    [trades, pipelineTrades]
+  );
   const hold = useMemo(() => holdTimeStats(filtered), [filtered]);
   const discipline = useMemo(() => disciplineStats(filtered), [filtered]);
   const management = useMemo(() => {
@@ -183,6 +191,10 @@ export default function AnalyticsDashboard({
             </select>
           </div>
           <BreakdownTable stats={groups} />
+        </Panel>
+
+        <Panel title="Setup Pipeline" meta="All time">
+          <SetupPipelinePanel pipeline={pipeline} />
         </Panel>
       </div>
     </TooltipProvider>

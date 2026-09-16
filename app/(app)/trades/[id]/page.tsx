@@ -8,7 +8,8 @@ import Link from "next/link";
 import DeleteTradeButton from "@/components/DeleteTradeButton";
 import TradeEventTimeline from "@/components/TradeEventTimeline";
 import TradeEventComposer from "@/components/TradeEventComposer";
-import { getTradeOutcome } from "@/lib/trade-status";
+import PlannedTradeActions from "@/components/PlannedTradeActions";
+import { getTradeOutcome, getTradeStage, isTradeClosed } from "@/lib/trade-status";
 import { formatPrice } from "@/components/analytics/format";
 import {
   TZ_COOKIE,
@@ -79,6 +80,20 @@ export default async function TradeDetailPage({
     (await cookies()).get(TZ_COOKIE)?.value
   );
   const outcome = getTradeOutcome(trade);
+  const closed = isTradeClosed(trade);
+  const stage = getTradeStage(trade);
+  const stageLabel =
+    stage === "planned"
+      ? "Planned"
+      : stage === "not_entered"
+        ? "No Entry"
+        : outcome === "break_even"
+          ? "Break Even"
+          : outcome;
+  const stageTone =
+    stage === "planned" || stage === "not_entered"
+      ? "text-dim"
+      : outcomeClass(outcome);
   const dateStr = formatTradeDateTimeLong(trade.entry_time, timeZone);
   const exitDate = trade.exit_time
     ? formatTradeDateTimeLong(trade.exit_time, timeZone)
@@ -108,9 +123,9 @@ export default async function TradeDetailPage({
               {trade.symbol}
             </span>
             <span
-              className={`stamp ${outcomeClass(outcome)}`}
+              className={`stamp ${stageTone}`}
             >
-              {outcome === "break_even" ? "Break Even" : outcome}
+              {stageLabel}
             </span>
           </div>
           <div className="grid grid-cols-2 divide-x divide-hair sm:grid-cols-4">
@@ -170,6 +185,34 @@ export default async function TradeDetailPage({
             </div>
           </div>
         </div>
+
+        {stage === "planned" && (
+          <div className="reg-marks mb-6 border border-hair bg-panel p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-hair pb-3">
+              <span className="spec-label-strong">Waiting for Entry</span>
+              <span className="spec-label">Planned</span>
+            </div>
+            <p className="mb-4 text-sm leading-relaxed text-dim">
+              This setup has not been entered. Mark it entered at the planned
+              price when it fills, or archive it as a no-entry setup.
+            </p>
+            <PlannedTradeActions trade={trade} />
+          </div>
+        )}
+
+        {stage === "not_entered" && (
+          <div className="reg-marks mb-6 border border-hair bg-panel p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-hair pb-3">
+              <span className="spec-label-strong">No Entry</span>
+              <span className="spec-label">Archived setup</span>
+            </div>
+            <p className="text-sm leading-relaxed text-dim">
+              This setup never triggered and was archived — a valid plan with no
+              fill. It still counts toward setup analytics. Use Edit to restore
+              it to planned if needed.
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Panel title="Trade Details">
@@ -276,9 +319,33 @@ export default async function TradeDetailPage({
               timeZone={timeZone}
               emptyLabel="No activity recorded for this trade."
             />
-            <div className="mt-4 border-t border-hair pt-4">
-              <TradeEventComposer trade={trade} />
-            </div>
+            {stage === "planned" || stage === "not_entered" ? (
+              <p className="mt-4 border-t border-hair pt-4 text-sm text-dim">
+                Management logging opens once this setup is entered.{" "}
+                <Link
+                  href={`/trades/${trade.id}/edit`}
+                  className="text-ink underline underline-offset-4"
+                >
+                  Edit the trade
+                </Link>{" "}
+                to adjust its details.
+              </p>
+            ) : closed ? (
+              <p className="mt-4 border-t border-hair pt-4 text-sm text-dim">
+                This trade is closed — management is locked.{" "}
+                <Link
+                  href={`/trades/${trade.id}/edit`}
+                  className="text-ink underline underline-offset-4"
+                >
+                  Edit the trade
+                </Link>{" "}
+                to adjust its log.
+              </p>
+            ) : (
+              <div className="mt-4 border-t border-hair pt-4">
+                <TradeEventComposer trade={trade} />
+              </div>
+            )}
           </Panel>
         </div>
 

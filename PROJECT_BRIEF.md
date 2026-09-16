@@ -368,6 +368,10 @@ Carry this honesty into "what chrt isn't" copy and the FAQ:
 
 > Billing is **not implemented**. This section defines the strategy so the landing page and product
 > can be built toward it. Do not publish a live price or checkout until it ships.
+>
+> **Beta note (current behavior):** no caps are enforced yet. Every account — beta testers included —
+> can log unlimited trades and scroll through its full history. The Free limits below describe the
+> intended paid model, to be enforced when billing ships.
 
 ### 4.1 Model
 
@@ -375,15 +379,17 @@ Free + single Pro plan. No lifetime tier.
 
 | Plan | Price | What it includes |
 | --- | --- | --- |
-| **Free** | $0 | Up to **30 trades total**, fast capture, open positions, and basic stats (net P&L, win rate). No card required. |
-| **Pro** | **$5.99 / month** or **$49.99 / year** (~30% off) | Unlimited trades, the full analytics suite, the live management journal, trade detail, and TradingView charts. |
+| **Free** | $0 | Up to **20 trades total** and the **latest 20** in the trade history, fast capture, open positions, planned setups, and basic stats (net P&L, win rate). No card required. |
+| **Pro** | **$5.99 / month** or **$49.99 / year** (~30% off) | Unlimited trades, the **full scrollable trade history (20 / 50 / 100 / all)**, the full analytics suite, the live management journal, trade detail, and TradingView charts. |
 
 ### 4.2 Gating map
 
 | Capability | Free | Pro |
 | --- | --- | --- |
-| Trade logging | Up to 30 trades total | Unlimited |
+| Trade logging | Up to 20 trades total | Unlimited |
+| Trade history | Latest 20 trades | Full history — scroll back through everything, 20 / 50 / 100 / all |
 | Open positions + manual close | Yes | Yes |
+| Planned setups + no-entry archive | Yes | Yes |
 | Basic stats (net P&L, win rate) | Yes | Yes |
 | Live management journal (events, SL→BE, partials) | — | Yes |
 | Full analytics (equity/drawdown, R-distribution, calendar, breakdowns, discipline/management) | — | Yes |
@@ -399,8 +405,9 @@ Free + single Pro plan. No lifetime tier.
   annual, converting on *speed and simplicity*, not feature volume.
 - **$5.99/mo** and **$49.99/yr** deliberately undercut every serious competitor while staying
   sustainable for a lean product.
-- **Free = 30 trades total** acts as a hands-on trial: enough to feel the speed and build the habit,
-  capped so the paid layer is the natural next step.
+- **Free = 20 trades total** (and only the latest 20 visible in history) acts as a hands-on trial:
+  enough to feel the speed and build the habit, capped so the paid layer is the natural next step.
+  Unlocking and scrolling the full journal is a core Pro reason to convert.
 - No lifetime tier keeps the model recurring and simple; it can be added later if the audience
   demands it.
 
@@ -411,17 +418,17 @@ Treat these as required work, not marketing items:
 1. **Payments & subscriptions** (e.g. Stripe): checkout, monthly/annual plans, trials if any.
 2. **Customer portal:** view plan, update card, cancel — self-serve.
 3. **Refund policy** and clear terms; align with app-store-style expectations.
-4. **Server-side plan gating:** enforce the trade cap and Pro features on the server, not just the
-   UI.
+4. **Server-side plan gating:** enforce the trade cap, the history cap, and Pro features on the
+   server, not just the UI.
 5. **Data export** and a clear data-retention policy (a paying user expects to own their data).
 6. **Terms of Service and Privacy Policy** pages.
 7. **Tax/VAT handling** for the regions you sell into.
-8. **Unaffected accuracy:** the 30-trade free cap must not corrupt stats or R math at the boundary.
+8. **Unaffected accuracy:** the 20-trade free cap must not corrupt stats or R math at the boundary.
 
 ### 4.5 Pricing-page copy notes
 
 - Lead with the **annual value** (the "two months free" framing) and show monthly for flexibility.
-- Keep the free tier honest: "30 trades, no card."
+- Keep the free tier honest: "20 trades, no card."
 - No fake countdowns or "only today" urgency.
 - Until billing ships, either omit the price or label it clearly as coming soon.
 
@@ -510,7 +517,7 @@ journal**, **analytics**, **mobile/PWA**, **privacy**.
 ### 5.11 Pricing
 
 - **Purpose:** convert.
-- **Content:** Free vs Pro (§4.1–4.2), annual-first framing, "30 trades, no card" free tier, FAQ
+- **Content:** Free vs Pro (§4.1–4.2), annual-first framing, "20 trades, no card" free tier, FAQ
   link for refunds/cancel.
 - **Direction:** one plan, no tiers-of-tiers.
 
@@ -518,7 +525,7 @@ journal**, **analytics**, **mobile/PWA**, **privacy**.
 
 **Purpose:** answer objections inline. Each answer is drawn from §2.4 and §3.
 Suggested questions: Does it connect to my broker? Is there live pricing? How long does logging
-take? Is my data private? Do I need to set anything up? What happens after 30 trades? Can I cancel?
+take? Is my data private? Do I need to set anything up? What happens after 20 trades? Can I cancel?
 Is there a mobile app? Can I export my data? (Answer honestly per §2.5 and §4.4.)
 
 ### 5.13 Final CTA
@@ -723,7 +730,7 @@ No Stripe, Resend, OpenAI, S3, Sentry, PostHog, Binance, or Yahoo integrations e
 > took a partial, how you felt — and every entry lands on a timestamped timeline. Then see your real
 > numbers: win rate, expectancy, profit factor, equity curve, drawdown, R-distribution, a daily P&L
 > calendar, and a ten-way breakdown. No spreadsheets, no broker setup, no formulas. Just your
-> journal, on your phone. _(Billing: PLANNED — free up to 30 trades, then $5.99/month or $49.99/year.)_
+> journal, on your phone. _(Billing: PLANNED — free up to 20 trades, then $5.99/month or $49.99/year.)_
 
 ### 9.2 Technical blurb (for engineers and AI agents)
 

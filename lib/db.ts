@@ -28,11 +28,19 @@ function db(): postgres.Sql {
   return _sql;
 }
 
+/**
+ * Entry lifecycle for a trade. `closed` is deliberately absent: it is derived
+ * from exit_price / pnl so a trade never needs a status write at exit time.
+ */
+export type TradeStatus = "planned" | "entered" | "not_entered";
+
 export interface Trade {
   id?: number;
   user_id?: string;
   symbol: string;
   direction: "long" | "short";
+  /** planned = waiting for entry, not_entered = archived no-fill setup. */
+  status?: TradeStatus;
   entry_price: number;
   exit_price?: number | null;
   position_size?: number | null;
@@ -66,6 +74,7 @@ export interface Trade {
 }
 
 export type TradeEventKind =
+  | "planned"
   | "opened"
   | "note"
   | "sl_moved"
@@ -74,7 +83,8 @@ export type TradeEventKind =
   | "size_changed"
   | "emotion"
   | "thesis"
-  | "closed";
+  | "closed"
+  | "not_entered";
 
 /** One row in a trade's append-only management log. */
 export interface TradeEvent {
@@ -92,14 +102,15 @@ export interface TradeEvent {
 export async function createTrade(userId: string, trade: Trade) {
   const [row] = await db()`
     INSERT INTO trades (
-      user_id, symbol, direction, entry_price, exit_price, position_size,
+      user_id, symbol, direction, status, entry_price, exit_price, position_size,
       lot_size, stop_loss_price, take_profit_price, risk_percent, risk_amount,
       entry_time, exit_time, notes, tags, pnl, timeframe, session,
       setup_type, emotional_state, followed_plan, risk_reward_ratio,
       r_multiple, pips, chart_url
     )
     VALUES (
-      ${userId}, ${trade.symbol}, ${trade.direction}, ${trade.entry_price},
+      ${userId}, ${trade.symbol}, ${trade.direction}, ${trade.status ?? "entered"},
+      ${trade.entry_price},
       ${trade.exit_price ?? null}, ${trade.position_size ?? null},
       ${trade.lot_size ?? null}, ${trade.stop_loss_price ?? null},
       ${trade.take_profit_price ?? null}, ${trade.risk_percent ?? null},
@@ -117,13 +128,24 @@ export async function createTrade(userId: string, trade: Trade) {
   return row.id as number;
 }
 
-export async function getTrades(userId: string, limit = 50) {
+/**
+ * A page of the user's trades, newest first. `(entry_time, id)` makes the
+ * ordering total so offset paging can't skip or repeat rows at a tie.
+ */
+export async function getTrades(userId: string, limit = 50, offset = 0) {
   return await db()<Trade[]>`
     SELECT * FROM trades
     WHERE user_id = ${userId}
-    ORDER BY entry_time DESC
-    LIMIT ${limit}
+    ORDER BY entry_time DESC, id DESC
+    LIMIT ${limit} OFFSET ${offset}
   `;
+}
+
+export async function getTradeCount(userId: string): Promise<number> {
+  const [row] = await db()`
+    SELECT COUNT(*)::int AS count FROM trades WHERE user_id = ${userId}
+  `;
+  return (row?.count as number | undefined) ?? 0;
 }
 
 export async function getTradeById(userId: string, id: number) {
@@ -205,8 +227,19 @@ export async function getOpenTrades(userId: string) {
           AND e.kind = 'sl_moved' AND e.price = t.entry_price
       ) AS breakeven_moved
     FROM trades t
-    WHERE t.user_id = ${userId} AND t.exit_price IS NULL
+    WHERE t.user_id = ${userId}
+      AND t.exit_price IS NULL
+      AND t.status = 'entered'
     ORDER BY t.entry_time DESC
+  `;
+}
+
+/** Setups logged ahead of entry, waiting for their limit order to trigger. */
+export async function getPlannedTrades(userId: string) {
+  return await db()<Trade[]>`
+    SELECT * FROM trades
+    WHERE user_id = ${userId} AND status = 'planned'
+    ORDER BY entry_time DESC
   `;
 }
 
@@ -215,14 +248,53 @@ export async function createTradeEvent(
   event: TradeEvent
 ): Promise<number> {
   const [row] = await db()`
-    INSERT INTO trade_events (trade_id, user_id, kind, body, price, from_price, size)
+    INSERT INTO trade_events (trade_id, user_id, kind, body, price, from_price, size, created_at)
     VALUES (
       ${event.trade_id}, ${userId}, ${event.kind}, ${event.body ?? null},
-      ${event.price ?? null}, ${event.from_price ?? null}, ${event.size ?? null}
+      ${event.price ?? null}, ${event.from_price ?? null}, ${event.size ?? null},
+      COALESCE(${event.created_at ?? null}, EXTRACT(EPOCH FROM now()))
     )
     RETURNING id
   `;
   return row.id as number;
+}
+
+/**
+ * Appends several events in one statement (one round-trip, insertion order
+ * preserved by ascending id). `created_at` defaults to server "now" per row.
+ */
+export async function createTradeEvents(
+  userId: string,
+  events: TradeEvent[]
+): Promise<number[]> {
+  if (events.length === 0) return [];
+  const now = Math.floor(Date.now() / 1000);
+  const rows = events.map((event) => ({
+    trade_id: event.trade_id,
+    user_id: userId,
+    kind: event.kind,
+    body: event.body ?? null,
+    price: event.price ?? null,
+    from_price: event.from_price ?? null,
+    size: event.size ?? null,
+    created_at: event.created_at ?? now,
+  }));
+
+  const inserted = await db()`
+    INSERT INTO trade_events ${db()(
+      rows,
+      "trade_id",
+      "user_id",
+      "kind",
+      "body",
+      "price",
+      "from_price",
+      "size",
+      "created_at"
+    )}
+    RETURNING id
+  `;
+  return inserted.map((row) => row.id as number);
 }
 
 /** A trade's full event log, oldest first. */
@@ -251,6 +323,35 @@ export async function getEventCounts(
   return counts;
 }
 
+/** A single event, scoped to the user, used before editing it. */
+export async function getTradeEventById(userId: string, id: number) {
+  const rows = await db()<TradeEvent[]>`
+    SELECT * FROM trade_events
+    WHERE id = ${id} AND user_id = ${userId}
+  `;
+  return rows[0] ?? undefined;
+}
+
+/** Overwrites the mutable content fields of an existing event. */
+export async function updateTradeEvent(
+  userId: string,
+  id: number,
+  event: Partial<
+    Pick<TradeEvent, "body" | "price" | "from_price" | "size" | "created_at">
+  >
+) {
+  await db()`
+    UPDATE trade_events
+    SET
+      body = ${event.body ?? null},
+      price = ${event.price ?? null},
+      from_price = ${event.from_price ?? null},
+      size = ${event.size ?? null},
+      created_at = COALESCE(${event.created_at ?? null}, created_at)
+    WHERE id = ${id} AND user_id = ${userId}
+  `;
+}
+
 /** Deletes an event and returns the trade it belonged to (for mirror resync). */
 export async function deleteTradeEvent(
   userId: string,
@@ -262,6 +363,20 @@ export async function deleteTradeEvent(
     RETURNING trade_id
   `;
   return row?.trade_id as number | undefined;
+}
+
+/** Deletes several events and returns the distinct trades they belonged to. */
+export async function deleteTradeEvents(
+  userId: string,
+  ids: number[]
+): Promise<number[]> {
+  if (ids.length === 0) return [];
+  const rows = await db()`
+    DELETE FROM trade_events
+    WHERE user_id = ${userId} AND id IN ${db()(ids)}
+    RETURNING trade_id
+  `;
+  return Array.from(new Set(rows.map((row) => row.trade_id as number)));
 }
 
 export interface ManagementFlags {
@@ -341,6 +456,42 @@ export async function getAnalyticsTrades(
     ORDER BY COALESCE(exit_time, entry_time) ASC
     LIMIT ${limit}
   `);
+}
+
+/**
+ * Everything the setup-pipeline panel needs from un-entered setups: planned
+ * (still waiting) and not_entered (archived no-fill). Executed setups already
+ * arrive via {@link getAnalyticsTrades}.
+ */
+export type PipelineTrade = Pick<
+  Trade,
+  | "id"
+  | "symbol"
+  | "direction"
+  | "status"
+  | "entry_price"
+  | "entry_time"
+  | "pnl"
+  | "r_multiple"
+  | "setup_type"
+  | "session"
+  | "timeframe"
+  | "emotional_state"
+  | "followed_plan"
+>;
+
+export async function getPipelineTrades(
+  userId: string
+): Promise<PipelineTrade[]> {
+  return await db()<PipelineTrade[]>`
+    SELECT
+      id, symbol, direction, status, entry_price, entry_time,
+      pnl, r_multiple, setup_type, session, timeframe, emotional_state,
+      followed_plan
+    FROM trades
+    WHERE user_id = ${userId} AND status IN ('planned', 'not_entered')
+    ORDER BY entry_time DESC
+  `;
 }
 
 export async function getStatsSince(userId: string, cutoff: number) {

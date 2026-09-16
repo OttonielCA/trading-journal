@@ -1,12 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "cn";
+import { whenIdle } from "@/lib/idle";
 import { CircleUser } from "lucide-react";
 
 // The drawer/dialog panel is heavy (base-ui) and only matters after a tap.
-const ProfileMenuPanel = dynamic(() => import("@/components/ProfileMenuPanel"), {
+const loadProfileMenuPanel = () => import("@/components/ProfileMenuPanel");
+const ProfileMenuPanel = dynamic(loadProfileMenuPanel, {
   ssr: false,
 });
 
@@ -26,6 +28,9 @@ export default function ProfileMenu({
   const [open, setOpen] = useState(false);
   // Stay mounted after the first open so the close transition can play out.
   const [mounted, setMounted] = useState(false);
+
+  // Warm the panel chunk so the first tap animates immediately.
+  useEffect(() => whenIdle(() => void loadProfileMenuPanel()), []);
 
   const show = () => {
     setOpen(true);

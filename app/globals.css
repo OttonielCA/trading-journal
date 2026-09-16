@@ -502,6 +502,13 @@ html[data-standalone] {
     line-height: 1;
   }
 
+  /* Denser stamp for dense rows (trade history table). */
+  .stamp-xs {
+    padding: 0.1rem 0.3rem;
+    font-size: 0.5rem;
+    letter-spacing: 0.1em;
+  }
+
   .chip {
     display: inline-flex;
     align-items: center;
@@ -515,6 +522,14 @@ html[data-standalone] {
     text-transform: uppercase;
     transition: border-color 150ms ease, color 150ms ease,
       background-color 150ms ease;
+  }
+
+  @media (hover: hover) {
+    .chip:hover:not([data-active="true"]) {
+      border-color: var(--hair-strong);
+      background: color-mix(in srgb, var(--ink) 6%, transparent);
+      color: var(--ink);
+    }
   }
 
   .chip[data-active="true"] {

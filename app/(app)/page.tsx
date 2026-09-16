@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { getTrades, getStats, getTodayStats, getRecentSymbols, getOpenTrades, getEventCounts } from "@/lib/db";
+import { getTrades, getStats, getTodayStats, getRecentSymbols, getOpenTrades, getPlannedTrades, getEventCounts } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import { TZ_COOKIE, parseTimeZoneCookie } from "@/lib/dates";
 import TradeForm from "@/components/TradeForm";
@@ -7,6 +7,7 @@ import TradeList from "@/components/TradeList";
 import StatsBar from "@/components/StatsBar";
 import PageTransition from "@/components/PageTransition";
 import OpenPositions from "@/components/OpenPositions";
+import PlannedTrades from "@/components/PlannedTrades";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +18,15 @@ export default async function Home() {
   );
   // One round-trip's worth of latency: postgres.js pools, so these run
   // concurrently instead of stacking five sequential awaits.
-  const [trades, stats, today, recentSymbols, openTrades] = await Promise.all([
-    getTrades(user.id, 5),
-    getStats(user.id, 30),
-    getTodayStats(user.id, timeZone),
-    getRecentSymbols(user.id, 5),
-    getOpenTrades(user.id),
-  ]);
+  const [trades, stats, today, recentSymbols, openTrades, plannedTrades] =
+    await Promise.all([
+      getTrades(user.id, 5),
+      getStats(user.id, 30),
+      getTodayStats(user.id, timeZone),
+      getRecentSymbols(user.id, 5),
+      getOpenTrades(user.id),
+      getPlannedTrades(user.id),
+    ]);
   const eventCounts = await getEventCounts(
     user.id,
     openTrades.map((t) => t.id!).filter((id) => id != null)
@@ -36,6 +39,8 @@ export default async function Home() {
           <TradeForm recentSymbols={recentSymbols} timeZone={timeZone} />
           <StatsBar stats={stats} today={today} mode="summary" />
         </div>
+
+        <PlannedTrades trades={plannedTrades} />
 
         <OpenPositions trades={openTrades} eventCounts={eventCounts} />
 

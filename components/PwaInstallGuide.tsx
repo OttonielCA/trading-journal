@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import { Download, Share } from "lucide-react";
+import { useDeferredOpen } from "@/hooks/use-deferred-open";
 import {
   Drawer,
   DrawerContent,
@@ -52,8 +53,11 @@ export default function PwaInstallGuide({
   onInstall: () => void;
   onDismiss: () => void;
 }) {
+  // Mount closed first so the lazy drawer's slide-in plays on the first tap.
+  const drawerOpen = useDeferredOpen(open);
+
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
+    <Drawer open={drawerOpen} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent className="border-t border-hair bg-panel text-ink">
         <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
           <span className="spec-label-strong">Install</span>

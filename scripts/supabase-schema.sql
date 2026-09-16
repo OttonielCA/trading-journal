@@ -6,6 +6,10 @@ CREATE TABLE IF NOT EXISTS public.trades (
   user_id UUID NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
   symbol TEXT NOT NULL,
   direction TEXT NOT NULL CHECK (direction IN ('long', 'short')),
+  -- Entry lifecycle. `closed` is derived from exit_price / pnl, not stored:
+  --   planned = waiting for the limit entry, not_entered = archived no-fill.
+  status TEXT NOT NULL DEFAULT 'entered'
+    CHECK (status IN ('planned', 'entered', 'not_entered')),
   entry_price DOUBLE PRECISION NOT NULL,
   exit_price DOUBLE PRECISION,
   position_size DOUBLE PRECISION,
@@ -38,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.trades (
 );
 
 CREATE INDEX IF NOT EXISTS idx_trades_user_entry ON public.trades (user_id, entry_time DESC);
+CREATE INDEX IF NOT EXISTS idx_trades_user_status ON public.trades (user_id, status, entry_time DESC);
 CREATE INDEX IF NOT EXISTS idx_trades_symbol ON public.trades (symbol);
 CREATE INDEX IF NOT EXISTS idx_trades_entry_time ON public.trades (entry_time);
 CREATE INDEX IF NOT EXISTS idx_trades_session ON public.trades (session);
@@ -56,6 +61,7 @@ CREATE TABLE IF NOT EXISTS public.trade_events (
   trade_id INTEGER NOT NULL REFERENCES public.trades (id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN (
+    'planned',
     'opened',
     'note',
     'sl_moved',
@@ -64,7 +70,8 @@ CREATE TABLE IF NOT EXISTS public.trade_events (
     'size_changed',
     'emotion',
     'thesis',
-    'closed'
+    'closed',
+    'not_entered'
   )),
   body TEXT,
   price DOUBLE PRECISION,

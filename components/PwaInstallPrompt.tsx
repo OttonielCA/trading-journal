@@ -4,9 +4,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { whenIdle } from "@/lib/idle";
 
 // The guide drawer is heavy (base-ui) and only matters after a tap.
-const PwaInstallGuide = dynamic(() => import("@/components/PwaInstallGuide"), {
+const loadPwaInstallGuide = () => import("@/components/PwaInstallGuide");
+const PwaInstallGuide = dynamic(loadPwaInstallGuide, {
   ssr: false,
 });
 
@@ -70,6 +72,9 @@ export default function PwaInstallPrompt() {
     };
     sync();
   }, []);
+
+  // Warm the guide chunk so the first tap animates immediately.
+  useEffect(() => whenIdle(() => void loadPwaInstallGuide()), []);
 
   // Capture Chromium's install event for a one-tap Android install.
   useEffect(() => {

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/drawer";
 import TradeForm from "@/components/TradeForm";
 import { fetchRecentSymbols } from "@/app/actions";
+import { useDeferredOpen } from "@/hooks/use-deferred-open";
 
 export default function QuickLogDrawer({
   open,
@@ -19,6 +20,8 @@ export default function QuickLogDrawer({
   onOpenChange: (open: boolean) => void;
 }) {
   const [symbols, setSymbols] = useState<string[]>([]);
+  // Mount closed first so the lazy drawer's slide-in plays on the first tap.
+  const drawerOpen = useDeferredOpen(open);
 
   useEffect(() => {
     if (!open) return;
@@ -36,7 +39,7 @@ export default function QuickLogDrawer({
   }, [open]);
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
+    <Drawer open={drawerOpen} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent className="border-t border-hair bg-panel text-ink">
         <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
           <span className="spec-label-strong">Quick Log</span>

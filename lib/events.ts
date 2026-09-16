@@ -22,6 +22,7 @@ export interface EventKindMeta {
 }
 
 export const EVENT_KINDS: Record<TradeEventKind, EventKindMeta> = {
+  planned: { label: "Planned", short: "PLAN", tone: "dim" },
   opened: { label: "Opened", short: "OPEN", tone: "dim" },
   note: { label: "Note", short: "NOTE", composerLabel: "Add a note", tone: "ink" },
   sl_moved: {
@@ -58,13 +59,14 @@ export const EVENT_KINDS: Record<TradeEventKind, EventKindMeta> = {
   },
   emotion: {
     label: "Emotion",
-    short: "EMO",
+    short: "EMOTION",
     composerLabel: "How am I feeling?",
     tone: "dim",
     management: true,
   },
   thesis: { label: "Thesis", short: "THESIS", tone: "ink", management: true },
   closed: { label: "Closed", short: "CLOSE", tone: "dim" },
+  not_entered: { label: "No entry", short: "NO FILL", tone: "dim" },
 };
 
 export function eventMeta(kind: TradeEventKind): EventKindMeta {
