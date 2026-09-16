@@ -1,7 +1,7 @@
-import { getTradeById, getTradePosition } from "@/lib/db";
+import { getTradeById } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import PageHeader from "@/components/PageHeader";
+import PageTransition from "@/components/PageTransition";
 import EditTradeForm from "@/components/EditTradeForm";
 
 export const dynamic = "force-dynamic";
@@ -16,17 +16,11 @@ export default async function EditTradePage({
   const trade = await getTradeById(user.id, parseInt(id));
   if (!trade) notFound();
 
-  const tradePosition = await getTradePosition(user.id, parseInt(id));
-
   return (
-    <div className="min-h-dvh bg-page text-ink">
-      <div className="mx-auto max-w-5xl px-4 pb-8">
-        <PageHeader
-          title={`EDIT TRADE #${tradePosition}`}
-          backLink={{ href: `/trades/${trade.id}`, label: "Cancel" }}
-        />
+    <PageTransition className="bg-page text-ink">
+      <div className="mx-auto max-w-5xl px-4 pb-8 xl:max-w-6xl 2xl:max-w-7xl">
         <EditTradeForm trade={trade} />
       </div>
-    </div>
+    </PageTransition>
   );
 }

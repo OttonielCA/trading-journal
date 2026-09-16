@@ -52,6 +52,29 @@ const DEFAULT_VALUES: RememberedValues = {
   lot_size: "1.0",
 };
 
+/** Full form state captured before "Clear" so the toast can undo it. */
+interface FormSnapshot {
+  symbol: string;
+  direction: "long" | "short";
+  entryPrice: string;
+  exitPrice: string;
+  lotSize: string;
+  entryTime: string;
+  exitTime: string;
+  showExitTime: boolean;
+  followedPlan: boolean;
+  riskPercent: string;
+  timeframe: string;
+  session: string;
+  setupType: string;
+  emotionalState: string;
+  stopLossPrice: string;
+  takeProfitPrice: string;
+  chartUrl: string;
+  tags: string;
+  notes: string;
+}
+
 const LOT_PRESETS = ["0.01", "0.1", "1.0", "5.0", "10"];
 const TIMEFRAMES = ["M5", "M15", "M30", "H1", "H4", "D1"];
 const SESSIONS = ["Asian", "London", "New York", "Overlap"];
@@ -77,6 +100,11 @@ export default function TradeForm({
   const [session, setSession] = useState("");
   const [setupType, setSetupType] = useState("");
   const [emotionalState, setEmotionalState] = useState("");
+  const [stopLossPrice, setStopLossPrice] = useState("");
+  const [takeProfitPrice, setTakeProfitPrice] = useState("");
+  const [chartUrl, setChartUrl] = useState("");
+  const [tags, setTags] = useState("");
+  const [notes, setNotes] = useState("");
   const [followedPlan, setFollowedPlan] = useState(true);
   const [entryTime, setEntryTime] = useState("");
   const [exitTime, setExitTime] = useState("");
@@ -155,6 +183,11 @@ export default function TradeForm({
     formRef.current?.reset();
     setDirection("long");
     setContextOpen(false);
+    setStopLossPrice("");
+    setTakeProfitPrice("");
+    setChartUrl("");
+    setTags("");
+    setNotes("");
     const resetInput = toLocalDatetimeInput(Math.floor(Date.now() / 1000));
     setEntryTime(resetInput);
     setExitTime(resetInput);
@@ -163,7 +196,79 @@ export default function TradeForm({
     onSaved?.();
   }
 
+  function readFormField(name: string): string {
+    return (
+      formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`)
+        ?.value ?? ""
+    );
+  }
+
+  function writeFormField(name: string, value: string) {
+    const field = formRef.current?.querySelector<HTMLInputElement>(
+      `[name="${name}"]`
+    );
+    if (field) field.value = value;
+  }
+
+  function restoreSnapshot(snapshot: FormSnapshot) {
+    setSymbol(snapshot.symbol);
+    setDirection(snapshot.direction);
+    setLotSize(snapshot.lotSize);
+    setRiskPercent(snapshot.riskPercent);
+    setTimeframe(snapshot.timeframe);
+    setSession(snapshot.session);
+    setSetupType(snapshot.setupType);
+    setEmotionalState(snapshot.emotionalState);
+    setStopLossPrice(snapshot.stopLossPrice);
+    setTakeProfitPrice(snapshot.takeProfitPrice);
+    setChartUrl(snapshot.chartUrl);
+    setTags(snapshot.tags);
+    setNotes(snapshot.notes);
+    setFollowedPlan(snapshot.followedPlan);
+    setShowExitTime(snapshot.showExitTime);
+    setEntryTime(snapshot.entryTime);
+    setExitTime(snapshot.exitTime);
+    writeFormField("entry_price", snapshot.entryPrice);
+    writeFormField("exit_price", snapshot.exitPrice);
+
+    const remembered: RememberedValues = {
+      symbol: snapshot.symbol,
+      risk_percent: snapshot.riskPercent,
+      timeframe: snapshot.timeframe,
+      session: snapshot.session,
+      setup_type: snapshot.setupType,
+      emotional_state: snapshot.emotionalState,
+      lot_size: snapshot.lotSize,
+    };
+    if (typeof window !== "undefined") {
+      localStorage.setItem("tradeFormLastValues", JSON.stringify(remembered));
+    }
+    toast.success("Form restored");
+  }
+
   function handleClearRemembered() {
+    const snapshot: FormSnapshot = {
+      symbol,
+      direction,
+      entryPrice: readFormField("entry_price"),
+      exitPrice: readFormField("exit_price"),
+      lotSize,
+      entryTime,
+      exitTime,
+      showExitTime,
+      followedPlan,
+      riskPercent,
+      timeframe,
+      session,
+      setupType,
+      emotionalState,
+      stopLossPrice,
+      takeProfitPrice,
+      chartUrl,
+      tags,
+      notes,
+    };
+
     setSymbol(DEFAULT_VALUES.symbol);
     setRiskPercent(DEFAULT_VALUES.risk_percent);
     setTimeframe(DEFAULT_VALUES.timeframe);
@@ -171,19 +276,43 @@ export default function TradeForm({
     setSetupType(DEFAULT_VALUES.setup_type);
     setEmotionalState(DEFAULT_VALUES.emotional_state);
     setLotSize(DEFAULT_VALUES.lot_size);
+    setStopLossPrice("");
+    setTakeProfitPrice("");
+    setChartUrl("");
+    setTags("");
+    setNotes("");
+    setDirection("long");
+    setFollowedPlan(true);
+    setShowExitTime(false);
+    const resetInput = toLocalDatetimeInput(Math.floor(Date.now() / 1000));
+    setEntryTime(resetInput);
+    setExitTime(resetInput);
+    formRef.current?.reset();
     if (typeof window !== "undefined") {
       localStorage.removeItem("tradeFormLastValues");
     }
-    toast("Remembered values cleared");
+
+    toast("Form cleared", {
+      duration: 3000,
+      action: {
+        label: "Undo",
+        onClick: () => restoreSnapshot(snapshot),
+      },
+    });
   }
 
   const activeContextCount = [
+    stopLossPrice,
+    takeProfitPrice,
     riskPercent,
     timeframe,
     session,
     setupType,
     emotionalState,
     showExitTime ? "exit_time" : "",
+    chartUrl,
+    tags,
+    notes,
   ].filter(Boolean).length;
 
   const contextFields = (
@@ -203,6 +332,8 @@ export default function TradeForm({
             form={formId}
             inputMode="decimal"
             step="0.01"
+            value={stopLossPrice}
+            onChange={(e) => setStopLossPrice(e.target.value)}
             placeholder="—"
             className="field"
           />
@@ -221,6 +352,8 @@ export default function TradeForm({
             form={formId}
             inputMode="decimal"
             step="0.01"
+            value={takeProfitPrice}
+            onChange={(e) => setTakeProfitPrice(e.target.value)}
             placeholder="—"
             className="field"
           />
@@ -367,6 +500,8 @@ export default function TradeForm({
           name="chart_url"
           form={formId}
           inputMode="url"
+          value={chartUrl}
+          onChange={(e) => setChartUrl(e.target.value)}
           placeholder="https://tradingview.com/..."
           className="field sm:text-sm"
         />
@@ -381,6 +516,8 @@ export default function TradeForm({
           id={`${uid}-tags`}
           name="tags"
           form={formId}
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
           placeholder="Support Bounce, NY Session"
           className="field sm:text-sm"
         />
@@ -395,6 +532,8 @@ export default function TradeForm({
           name="notes"
           form={formId}
           rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
           placeholder="Setup, market conditions, reasons for entry..."
           className="field h-auto resize-none py-3 font-sans leading-relaxed sm:text-sm"
         />
@@ -600,6 +739,21 @@ export default function TradeForm({
             value={emotionalState}
           />
         )}
+        {stopLossPrice && (
+          <input type="hidden" name="stop_loss_price" value={stopLossPrice} />
+        )}
+        {takeProfitPrice && (
+          <input
+            type="hidden"
+            name="take_profit_price"
+            value={takeProfitPrice}
+          />
+        )}
+        {chartUrl && (
+          <input type="hidden" name="chart_url" value={chartUrl} />
+        )}
+        {tags && <input type="hidden" name="tags" value={tags} />}
+        {notes && <input type="hidden" name="notes" value={notes} />}
 
         <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
           <button
@@ -612,12 +766,22 @@ export default function TradeForm({
             <button
               type="button"
               onClick={() => setContextOpen(true)}
+              data-active={activeContextCount > 0}
               className="btn min-h-12 flex-1 sm:flex-none"
               aria-haspopup="dialog"
+              aria-label={
+                activeContextCount > 0
+                  ? `Add Context, ${activeContextCount} value${
+                      activeContextCount === 1 ? "" : "s"
+                    } set`
+                  : "Add Context"
+              }
             >
               Add Context
               {activeContextCount > 0 && (
-                <span className="stamp text-ink">+{activeContextCount}</span>
+                <span className="stamp bg-ink text-page">
+                  +{activeContextCount}
+                </span>
               )}
             </button>
           )}
@@ -625,7 +789,7 @@ export default function TradeForm({
             type="button"
             onClick={handleClearRemembered}
             className="btn min-h-12"
-            title="Clear remembered values"
+            title="Clear all values"
           >
             Clear
           </button>

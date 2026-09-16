@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseCookieOptions } from "@/lib/supabase/cookie-options";
 
 /**
  * Auth gate (Next 16 `proxy`, formerly `middleware`): refreshes the Supabase
@@ -17,17 +18,22 @@ export async function proxy(request: NextRequest) {
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: supabaseCookieOptions,
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
         response = NextResponse.next({ request });
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
+        }
+        // Refreshed session cookies must never be served from a shared cache.
+        for (const [key, value] of Object.entries(headers ?? {})) {
+          response.headers.set(key, value);
         }
       },
     },
@@ -41,6 +47,7 @@ export async function proxy(request: NextRequest) {
   const isPublic =
     pathname === "/login" ||
     pathname === "/signup" ||
+    pathname === "/probe-header" ||
     pathname.startsWith("/auth");
 
   if (!user && !isPublic) {

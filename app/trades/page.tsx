@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { TZ_COOKIE, parseTimeZoneCookie } from "@/lib/dates";
 import TradeList from "@/components/TradeList";
 import StatsBar from "@/components/StatsBar";
-import PageHeader from "@/components/PageHeader";
+import PageTransition from "@/components/PageTransition";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +17,8 @@ export default async function TradesPage() {
   const stats = await getStats(user.id, 30);
 
   return (
-    <div className="min-h-dvh bg-page text-ink">
+    <PageTransition className="bg-page text-ink">
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:pb-8 xl:max-w-6xl 2xl:max-w-7xl">
-        <PageHeader title="TRADES" />
-
         <StatsBar stats={stats} mode="horizontal" />
 
         <div className="mt-12">
@@ -34,6 +32,6 @@ export default async function TradesPage() {
           />
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signIn } from "./actions";
 import SubmitButton from "@/components/SubmitButton";
+import PageTransition from "@/components/PageTransition";
 
 export default async function LoginPage({
   searchParams,
@@ -10,7 +11,7 @@ export default async function LoginPage({
   const { error, message } = await searchParams;
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-page px-5 py-10 text-ink">
+    <PageTransition className="flex min-h-screen flex-col justify-center bg-page px-5 py-10 text-ink">
       <div className="mx-auto w-full max-w-md">
         <h1 className="wordmark text-[22vw] leading-[0.85] sm:text-7xl">
           <span className="text-dim">[</span>chrt<span className="text-dim">]</span>
@@ -70,6 +71,6 @@ export default async function LoginPage({
           </Link>
         </p>
       </div>
-    </div>
+    </PageTransition>
   );
 }

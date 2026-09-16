@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { supabaseCookieOptions } from "@/lib/supabase/cookie-options";
 
 /** Supabase client for Server Components / Server Actions (cookie session). */
 export function createSupabaseServerClient() {
@@ -7,6 +8,7 @@ export function createSupabaseServerClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: supabaseCookieOptions,
       cookies: {
         getAll: async () => (await cookies()).getAll(),
         setAll: async (cookiesToSet) => {

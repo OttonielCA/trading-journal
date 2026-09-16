@@ -18,6 +18,8 @@ export default function AppToaster() {
     <Toaster
       theme={theme === "paper" ? "light" : "dark"}
       position="top-center"
+      // Allow dismissing a toast by swiping it up, away from the top edge.
+      swipeDirections={["top"]}
       // Keep top toasts clear of the iOS status bar / Dynamic Island in the
       // installed PWA, where viewport-fit=cover makes env() non-zero. In a
       // normal browser tab the inset is 0, so the gap is unchanged.

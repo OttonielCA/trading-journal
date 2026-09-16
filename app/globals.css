@@ -308,6 +308,11 @@
     transform: scale(0.985);
   }
 
+  .btn[data-active="true"] {
+    border-color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+
   @media (hover: hover) {
     .btn:hover {
       border-color: var(--hair-strong);
@@ -542,5 +547,68 @@
 @media (max-width: 639.98px) {
   body:has(input:focus, textarea:focus, select:focus) nav[aria-label="Primary"] {
     display: none;
+  }
+}
+
+/* ── Page transitions ────────────────────────────────────────
+   Classes passed to <ViewTransition> by `components/PageTransition.tsx`.
+   Only the page body crossfades; the sticky header and the bottom dock are
+   anchored as shared elements so they hold perfectly still while the page
+   content changes underneath them. Browsers without View Transitions swap. */
+::view-transition {
+  /* Let clicks reach the live page while the snapshot animates on top. */
+  pointer-events: none;
+}
+
+/* Anchored chrome: no movement, no double-flash, drawn above the page body. */
+::view-transition-group(site-header),
+::view-transition-group(bottom-dock) {
+  animation: none;
+  z-index: 100;
+}
+
+::view-transition-old(site-header),
+::view-transition-old(bottom-dock) {
+  display: none;
+}
+
+::view-transition-new(site-header),
+::view-transition-new(bottom-dock) {
+  animation: none;
+}
+
+/* Slow, even crossfade for the page body. */
+::view-transition-old(.page-exit) {
+  animation: 300ms ease both page-fade-out;
+}
+
+::view-transition-new(.page-enter) {
+  animation: 420ms cubic-bezier(0.4, 0, 0.2, 1) both page-fade-in;
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

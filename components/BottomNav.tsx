@@ -33,7 +33,12 @@ export default function BottomNav() {
     <nav
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-hair [will-change:transform] before:absolute before:inset-0 before:-z-10 before:content-[''] before:bg-page/90 before:backdrop-blur-xl sm:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      style={{
+        paddingBottom: "env(safe-area-inset-bottom)",
+        // Anchored as a shared element so the dock holds still while only the
+        // page body crossfades during navigation.
+        viewTransitionName: "bottom-dock",
+      }}
     >
       <div className="grid grid-cols-5 items-stretch">
         <Link

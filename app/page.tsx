@@ -5,7 +5,7 @@ import { TZ_COOKIE, parseTimeZoneCookie } from "@/lib/dates";
 import TradeForm from "@/components/TradeForm";
 import TradeList from "@/components/TradeList";
 import StatsBar from "@/components/StatsBar";
-import PageHeader from "@/components/PageHeader";
+import PageTransition from "@/components/PageTransition";
 import OpenPositions from "@/components/OpenPositions";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +22,8 @@ export default async function Home() {
   const openTrades = await getOpenTrades(user.id);
 
   return (
-    <div className="min-h-dvh bg-page text-ink">
+    <PageTransition className="bg-page text-ink">
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:pb-8 xl:max-w-6xl 2xl:max-w-7xl">
-        <PageHeader title="chrt" brand />
-
         <div className="mb-12 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <TradeForm recentSymbols={recentSymbols} timeZone={timeZone} />
           <StatsBar stats={stats} today={today} mode="summary" />
@@ -37,6 +35,6 @@ export default async function Home() {
           <TradeList trades={trades} timeZone={timeZone} />
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

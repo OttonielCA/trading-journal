@@ -3,7 +3,7 @@ import { getTradeById, getTradePosition } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import ChartPreview from "@/components/ChartPreview";
 import { notFound } from "next/navigation";
-import PageHeader from "@/components/PageHeader";
+import PageTransition from "@/components/PageTransition";
 import Link from "next/link";
 import DeleteTradeButton from "@/components/DeleteTradeButton";
 import { getTradeOutcome } from "@/lib/trade-status";
@@ -95,13 +95,8 @@ export default async function TradeDetailPage({
     trade.followed_plan != null;
 
   return (
-    <div className="min-h-dvh bg-page text-ink">
+    <PageTransition className="bg-page text-ink">
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:pb-8 xl:max-w-6xl 2xl:max-w-7xl">
-        <PageHeader
-          title={`TRADE #${tradePosition}`}
-          backLink={{ href: "/trades", label: "All Trades" }}
-        />
-
         {/* Result banner */}
         <div className="reg-marks mb-6 border border-hair bg-panel">
           <div className="flex items-center justify-between border-b border-hair px-5 py-3">
@@ -311,6 +306,6 @@ export default async function TradeDetailPage({
           </div>
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }
