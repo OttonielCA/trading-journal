@@ -21,10 +21,10 @@ export default function AppToaster() {
       // Allow dismissing a toast by swiping it up, away from the top edge.
       swipeDirections={["top"]}
       // Keep top toasts clear of the iOS status bar / Dynamic Island in the
-      // installed PWA, where viewport-fit=cover makes env() non-zero. In a
-      // normal browser tab the inset is 0, so the gap is unchanged.
-      offset={{ top: "calc(env(safe-area-inset-top, 0px) + 24px)" }}
-      mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
+      // installed app. --sat is 0px in a normal browser tab (where Safari
+      // already reserves that space), so the offset is a plain 24/16px there.
+      offset={{ top: "calc(var(--sat) + 24px)" }}
+      mobileOffset={{ top: "calc(var(--sat) + 16px)" }}
     />
   );
 }

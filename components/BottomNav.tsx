@@ -34,7 +34,9 @@ export default function BottomNav() {
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-hair [will-change:transform] before:absolute before:inset-0 before:-z-10 before:content-[''] before:bg-page/90 before:backdrop-blur-xl sm:hidden"
       style={{
-        paddingBottom: "env(safe-area-inset-bottom)",
+        // --sab is 0px in a browser tab and the home-indicator inset in the
+        // installed app, so the dock reaches the bottom edge in both.
+        paddingBottom: "var(--sab)",
         // Anchored as a shared element so the dock holds still while only the
         // page body crossfades during navigation.
         viewTransitionName: "bottom-dock",

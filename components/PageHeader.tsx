@@ -63,7 +63,9 @@ export default function PageHeader() {
     <header
       className="sticky top-0 z-30 mb-6 border-b border-hair [overflow-anchor:none] [will-change:transform] before:absolute before:inset-0 before:-z-10 before:content-[''] before:bg-page/85 before:backdrop-blur-xl sm:mb-10"
       style={{
-        paddingTop: "env(safe-area-inset-top)",
+        // --sat is 0px in a browser tab and env(safe-area-inset-top) in the
+        // installed app, so the header sits flush to the top in both.
+        paddingTop: "var(--sat)",
         // Kept as a shared element so the header holds perfectly still while
         // the page content crossfades during navigation.
         viewTransitionName: "site-header",

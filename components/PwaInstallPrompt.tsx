@@ -141,7 +141,7 @@ export default function PwaInstallPrompt() {
         type="button"
         onClick={() => setOpen(true)}
         className="fixed inset-x-0 z-30 flex items-center gap-3 border-b border-hair-strong bg-panel px-4 py-3 text-left sm:hidden"
-        style={{ top: "env(safe-area-inset-top)" }}
+        style={{ top: "var(--sat)" }}
       >
         <Download className="h-4 w-4 shrink-0 text-ink" strokeWidth={1.5} />
         <span className="min-w-0 flex-1">

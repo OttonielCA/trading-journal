@@ -25,6 +25,18 @@
   --be: var(--steel);
   --grain-opacity: 0.035;
 
+  /* Safe-area insets. Zeroed at the top and bottom by default: iOS Safari's
+     own chrome already reserves those areas in a normal browser tab, yet it
+     still reports non-zero env() values there (WebKit bug 301108 regression on
+     iOS 26), which opened a dead band above the header and below the dock.
+     We therefore only opt into the top/bottom insets when the app runs
+     installed (see `html[data-standalone]`). Left/right stay unconditional —
+     in landscape the browser genuinely insets the page for the notch. */
+  --sat: 0px;
+  --sab: 0px;
+  --sal: env(safe-area-inset-left);
+  --sar: env(safe-area-inset-right);
+
   /* shadcn token bridge — re-point primitives at the Spec Sheet palette */
   --background: var(--page);
   --foreground: var(--ink);
@@ -53,6 +65,14 @@
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--hair);
   --sidebar-ring: var(--ink);
+}
+
+/* Installed app (iOS home-screen PWA): the page now paints edge to edge, so
+   the top/bottom hardware insets become ours to respect. The flag is set by the
+   inline boot script in app/layout.tsx before first paint. */
+html[data-standalone] {
+  --sat: env(safe-area-inset-top);
+  --sab: env(safe-area-inset-bottom);
 }
 
 [data-theme="paper"] {
@@ -140,10 +160,9 @@
 
   body {
     /* Bottom clearance for the fixed mobile bottom nav (hidden at sm+).
-       The top safe-area inset is owned by the sticky PageHeader, which keeps
-       the header pinned flush to the top on iOS standalone PWAs. */
-    padding: 0 env(safe-area-inset-right)
-      calc(3.75rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+       Insets come from the --sa* tokens: zero in a browser tab, real env()
+       values in the installed app (see :root). */
+    padding: 0 var(--sar) calc(3.75rem + var(--sab)) var(--sal);
   }
 
   @media (min-width: 640px) {
