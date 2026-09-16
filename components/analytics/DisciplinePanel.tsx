@@ -1,4 +1,9 @@
-import type { DisciplineStats, HoldTimeStats, Streaks } from "@/lib/analytics";
+import type {
+  DisciplineStats,
+  HoldTimeStats,
+  ManagementStats,
+  Streaks,
+} from "@/lib/analytics";
 import { formatDuration, pct } from "./format";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -14,10 +19,12 @@ export default function DisciplinePanel({
   discipline,
   streaks,
   hold,
+  management,
 }: {
   discipline: DisciplineStats;
   streaks: Streaks;
   hold: HoldTimeStats;
+  management?: ManagementStats;
 }) {
   const streakValue =
     streaks.currentType === "none" ? (
@@ -61,6 +68,21 @@ export default function DisciplinePanel({
         label="Best / Worst Streak"
         value={<span>{streaks.longestWin}W / {streaks.longestLoss}L</span>}
       />
+
+      {management && management.total > 0 && (
+        <>
+          <div className="pt-4">
+            <span className="spec-label-strong">Management</span>
+          </div>
+          <Row label="Managed" value={pct(management.managedPct)} />
+          <Row label="Moved to BE" value={pct(management.movedBePct)} />
+          <Row label="Partials Taken" value={pct(management.partialPct)} />
+          <Row
+            label="Avg Events / Trade"
+            value={management.avgEvents.toFixed(1)}
+          />
+        </>
+      )}
     </div>
   );
 }

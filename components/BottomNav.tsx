@@ -1,28 +1,26 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import QuickLogDrawer from "@/components/QuickLogDrawer";
 import ProfileMenu from "@/components/ProfileMenu";
 import { BarChart3, BookOpen, List, Plus } from "lucide-react";
+
+// The quick-log form is heavy and only matters after a tap, so keep it out of
+// the initial bundle.
+const QuickLogDrawer = dynamic(() => import("@/components/QuickLogDrawer"), {
+  ssr: false,
+});
 
 const itemBase =
   "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors";
 
 export default function BottomNav() {
   const [quickLogOpen, setQuickLogOpen] = useState(false);
+  // Stay mounted after the first open so the close transition can play out.
+  const [quickLogMounted, setQuickLogMounted] = useState(false);
   const pathname = usePathname();
-
-  // Auth pages render outside the app shell (see `isPublic` in proxy.ts);
-  // the dock must never appear there.
-  if (
-    pathname === "/login" ||
-    pathname === "/signup" ||
-    pathname.startsWith("/auth")
-  ) {
-    return null;
-  }
 
   const tradesActive = pathname === "/trades" || pathname.startsWith("/trades/");
   const journalActive = pathname === "/";
@@ -67,7 +65,10 @@ export default function BottomNav() {
 
         <button
           type="button"
-          onClick={() => setQuickLogOpen(true)}
+          onClick={() => {
+            setQuickLogOpen(true);
+            setQuickLogMounted(true);
+          }}
           className={`${itemBase} text-ink`}
           aria-label="Log trade"
         >
@@ -91,7 +92,9 @@ export default function BottomNav() {
         <ProfileMenu variant="dock" />
       </div>
 
-      <QuickLogDrawer open={quickLogOpen} onOpenChange={setQuickLogOpen} />
+      {quickLogMounted && (
+        <QuickLogDrawer open={quickLogOpen} onOpenChange={setQuickLogOpen} />
+      )}
     </nav>
   );
 }

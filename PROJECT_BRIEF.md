@@ -1,338 +1,742 @@
-# chrt — Project Brief
+# chrt — Product & Landing-Page Brief
 
-Scope note: this brief describes the single Next.js application in this repository (`chrt`,
-`package.json:2`). There is no monorepo, second app, worker, CLI product, or extension. When the
-code and the README disagree, this brief follows the code and calls out the mismatch.
+This document is the single source of truth for building **chrt's landing page**: what the product
+is, what it actually does, how it operates, and how to describe it without over-claiming. It is
+verified against the code in this repository.
 
-## 1. One-liner
+---
 
-**chrt** is a private, single-user trading journal for a discretionary retail trader to log trades
-fast, track open positions, and review performance analytics — their own trades only, behind a
-login.
+## How to use this document
 
-## 2. Product summary
+- **Audience:** whoever writes or designs the landing page (human or AI).
+- **Scope:** the one Next.js app in this repo. There is no monorepo, second app, worker, CLI, or
+  extension.
+- **"Shipped" vs "planned".** Everything is *shipped* unless explicitly labelled **PLANNED**. The
+  only PLANNED feature is **billing/pricing** (§4). Never present a planned feature as live.
+- **Copy depth.** This brief is strategy and structure, not finished copy. Headline *directions*
+  are angles to write from, not approved slogans.
+- **Truth rule.** When the marketing drive conflicts with what the code does, the code wins and the
+  claim must change. The guardrails in §2.5 are binding.
+- **Design.** Visual language, tokens, components, and motion live in `DESIGN_SYSTEM.md`. This brief
+  tells you *what to say*; that document tells you *how it looks*.
 
-- **Problem it solves.** Discretionary traders need a low-friction record of every trade (fills,
-  risk, context, emotions, outcome) so they can compute win rate, expectancy and R-multiples and
-  spot which symbols/setups/sessions/emotions make or lose money. Spreadsheet and broker-history
-  approaches are slow to log and don't capture the qualitative context.
-- **Primary user.** One self-directed trader managing their own journal. There is exactly one role:
-  an authenticated Supabase user. No admins, no sub-users, no sharing.
-- **Data isolation.** Every `trades` row is scoped to a `user_id`; every read/write filters by the
-  session user (`lib/db.ts`, `app/actions.ts`). The app connects as the Postgres role and bypasses
-  RLS, so `user_id` scoping *is* the authorization boundary (`lib/db.ts:4-12`,
-  `scripts/supabase-schema.sql:41-44`).
-- **Current stage.** Working, deployed-capable MVP / single-tenant-per-account personal tool.
-  Evidence: Supabase setup + migration guide (`SUPABASE_SETUP.md`), a Vercel deploy section, a PWA
-  manifest (`app/manifest.ts`), and request-origin handling for `x-forwarded-*` (`lib/origin.ts`).
-  There is no billing, no test suite, and no automated CI in the repo.
+---
 
-## 3. Domain model
+## 1. Positioning
 
-One real persisted entity plus implicit auth users.
+### 1.1 The core idea
 
-```
-auth.users (Supabase)  1 ──── *  public.trades
-```
+**chrt is the journal you'll actually keep.** Most traders know they should journal and almost none
+do, because logging is tedious. chrt is built for the opposite: you open it, log a trade in a few
+fields, and the numbers you care about (P&L, win rate, R) appear on their own.
 
-- **User** — a Supabase Auth account. Created via self-serve signup or manually in the dashboard.
-  Not stored in an app-owned table; referenced by `trades.user_id UUID REFERENCES auth.users(id)
-  ON DELETE CASCADE` (`scripts/supabase-schema.sql:6`).
-- **Trade** — one journal entry (`lib/db.ts:31-59`, schema `scripts/supabase-schema.sql:4-32`).
+It is deliberately:
+- **simple**, not pro-tooling;
+- **habit-first** — built to be opened every day, not once a month;
+- **mobile-first** — it installs like an app and works one-handed;
+- **speed-obsessed** — what you pay for is *how little time logging takes*;
+- **priced like a small consumer habit**, not an enterprise seat.
 
-| Field | Type | Notes |
+The friction-killers are **remembered context, presets, and computed metrics** — the app does the
+remembering and the math so you don't have to.
+
+### 1.2 One-liner
+
+> **chrt** — the fastest way to log your trades, journal the decisions you make while they're live,
+> and see the numbers you'd otherwise never keep.
+
+### 1.3 Elevator pitch
+
+Most traders know they *should* journal, and almost none do, because spreadsheets are tedious and
+broker dashboards don't capture what was going through your head. chrt makes logging a trade take
+seconds: it remembers your last context, autocompletes your symbols, auto-fills a TradingView chart
+link, and computes P&L, pips and R for you. While a position is open you can log what you're doing —
+moved the stop to breakeven, took a partial, how you're feeling — and each entry lands on a
+timestamped timeline. Then it turns the habit into insight: win rate, expectancy, profit factor,
+equity curve, drawdown, R-distribution, a daily P&L calendar, and a ten-way breakdown. No broker
+connection, no spreadsheet, no setup. Just log the trade.
+
+### 1.4 Target user
+
+- **Primary:** a self-directed retail trader who trades FX, metals, oil, indices or crypto and wants
+  a lightweight, honest record of their decisions. Swing and intraday.
+- **Psychographic:** knows discipline matters, dislikes spreadsheets, values clean design, is
+  phone-first, and is skeptical of bloated "all-in-one" trading platforms.
+- **Secondary:** the recovering spreadsheet trader who wants structure without adopting a heavy
+  analytics suite; and the disciplined trader who wants to journal *management* decisions, not just
+  entry and exit.
+
+### 1.5 Jobs to be done
+
+1. "When I close or open a trade, I want to record it in under a minute so I actually keep the
+   habit."
+2. "When I'm managing a live position, I want to note what I did and why, so I can review my
+   decisions — not just my outcomes."
+3. "When I review my performance, I want my real numbers without building a spreadsheet."
+4. "When I want to check on a trade, I want it on my phone, instantly, without a laptop."
+
+### 1.6 Positioning statement
+
+For **self-directed retail traders** who want to log trades consistently and understand their
+decisions, **chrt** is a **minimal trade journal with a live management log** that makes logging
+take seconds and turns it into clear performance numbers. Unlike spreadsheets, it captures the
+qualitative context (setup, session, emotion, management). Unlike broker tools, it records *why*,
+not just *what*. Unlike heavy pro journals, it is fast, mobile-first, and priced like a habit.
+
+### 1.7 Differentiators
+
+| Against | chrt's edge |
+| --- | --- |
+| Spreadsheets | Zero formula setup; remembered context; computed P&L/R; mobile. |
+| Broker trade history | Captures setup, session, emotion, plan adherence and live management — not just fills. |
+| Heavy pro journals (TradeZella, TraderSync, Tradervue) | No broker sync to configure, no steep feature wall; fast, opinionated, beautiful; a fraction of the price. |
+| Desktop journals (Edgewonk) | Mobile-first and installable (PWA); cloud-synced account; no desktop-only workflow. |
+
+**The differentiated feature to lead with:** the **live management journal** — an append-only,
+timestamped log of what you did while the trade was open (stop moves, partials, emotions, notes).
+Most tools record outcomes; chrt records decisions.
+
+### 1.8 Voice and tone
+
+**Hybrid:** a strong, punchy hero; calm, precise, restrained body copy.
+
+- Hero: confident, concrete, plain-spoken. Short lines. No hype adjectives, no "revolutionary".
+- Body: technical and factual, matching the product's spec-sheet design. State the mechanic, then
+  the benefit.
+- Never use exclamation marks, growth-hack filler, or false urgency.
+- Numbers carry a sign and currency (`+$1,240.50`, `-0.50R`); absent values render `—`.
+- Micro-labels are uppercase and monospaced by design — the marketing site should echo the product's
+  instrument-panel feel (see `DESIGN_SYSTEM.md`).
+
+---
+
+## 2. Audience and messaging
+
+### 2.1 Pains, desires, triggers
+
+| Pain | Desired outcome | Trigger to act |
 | --- | --- | --- |
-| `id` | integer identity | Primary key |
-| `user_id` | uuid | Owner; every query filters on it |
-| `symbol` | text | Normalized uppercase, broker suffixes stripped (`lib/calc.ts:22-26`) |
-| `direction` | text | Enum `'long' \| 'short'` (DB CHECK + TS union) |
-| `entry_price` | double | Required, > 0 |
-| `exit_price` | double | Null while the trade is **open** |
-| `lot_size` | double | Standard lots; drives P&L via contract size |
-| `position_size` | double | Legacy/alternate size field; not surfaced in the form |
-| `stop_loss_price` / `take_profit_price` | double | Optional risk params |
-| `risk_percent` | double | % of account risked; also defines the R unit |
-| `risk_amount` | double | Derived money at risk |
-| `risk_reward_ratio` | double | Derived from stop/target |
-| `entry_time` / `exit_time` | double | Unix **seconds**, not a timestamp type |
-| `pnl` | double | Derived; `null` = still open |
-| `pips` | double | Derived price-distance (raw `exit-entry × direction`) |
-| `r_multiple` | double | Derived |
-| `timeframe` | text | Free text; form presets `M5,M15,M30,H1,H4,D1` |
-| `session` | text | Free text; form presets `Asian,London,New York,Overlap` |
-| `setup_type` | text | Free text; form presets `Breakout,Pullback,Reversal,Continuation,Range` |
-| `emotional_state` | text | Free text; form presets `Calm,Confident,Anxious,Fearful,FOMO,Revenge` |
-| `followed_plan` | smallint | `0`/`1`; defaults 1 |
-| `chart_url` | text | Auto-filled TradingView link when omitted |
-| `tags` | text | Comma-separated string, split on display |
-| `notes` | text | Free text |
-| `created_at` | double | Unix seconds |
+| Spreadsheets are tedious; logging lapses | A habit that takes seconds | Blowing up a streak / a bad week |
+| Broker history shows *what*, not *why* | A record of decisions and emotions | Repeating a mistake ("revenge traded again") |
+| Pro journals feel bloated and expensive | Something simple, fair-priced, mobile | Cancelling a $30–60/mo subscription |
+| Not knowing real win rate / expectancy | Numbers without building a model | A drawdown that demands answers |
 
-### Derived enums and rules
+### 2.2 Benefit pillars (landing-page order)
 
-- **Trade outcome** (`lib/trade-status.ts`): `win | break_even | loss | open`. `open` when `pnl`
-  is null. Closed: `r >= 0.5` → win, `0 <= r < 0.5` → break-even, `r < 0` → loss; legacy fallback
-  uses the sign of `pnl` when `r_multiple` is absent. Threshold constant `WIN_THRESHOLD_R = 0.5`.
-- **R-multiple unit** (`lib/calc.ts:85-95`): `R = (pnl / risk_amount) × r_unit`, where `r_unit` is
-  `risk_percent` when present, else `1`. A 0.5%-risk stop-out reads `-0.50R`. `r_multiple` is null
-  unless a stop-loss and lot size are present.
-- **Contract size** (`lib/calc.ts:7-38`): hard-coded table (XAUUSD 100, XAGUSD 5000, FX 100000,
-  USOIL 1000, BTC/ETH 1) plus heuristics for suffixed/unknown symbols (default 100000).
-- **Auto session** (`lib/calc.ts:101-108`): when the form leaves session blank, it is derived from
-  the UTC hour as `Asia` / `London` / `New York` / `Sydney`.
-  - *Mismatch to note:* these derived labels overlap only partly with the form's preset list
-    (`Asian`, `Overlap`), so auto-derived and user-chosen sessions can differ in vocabulary.
-- **Analytics dimensions** (`lib/analytics.ts:10-45`): time ranges `1D, 7D, 30D, 90D, YTD, ALL`;
-  breakdown dimensions `symbol, setup_type, session, timeframe, emotional_state, followed_plan,
-  direction, weekday, hour`.
+1. **Log a trade in seconds** — speed and zero setup (the hero claim).
+2. **Know your numbers automatically** — P&L, pips, risk, R, win rate, expectancy, profit
+   factor — computed for you.
+3. **Journal your decisions, not just your fills** — the live management log.
+4. **See what actually works** — analytics: equity curve, drawdown, R-distribution, calendar,
+   ten-way breakdown.
+5. **Anywhere, one-handed** — installable PWA, mobile dock, dark/light/system.
+6. **Yours and private** — per-account isolation; you own your data (see §2.5 caveats).
 
-## 4. What the product does (capabilities)
+### 2.3 Capability → benefit → mechanic (for feature blocks)
 
-### Authentication and access
+| Capability | Benefit to state | Real mechanic (proof) |
+| --- | --- | --- |
+| Fast capture | "Log a trade before you forget it." | Required only symbol/direction/entry; everything else optional. |
+| Remembered context | "It already knows your usual setup." | Last-used risk %, timeframe, session, setup, emotion, size persist in `localStorage`. |
+| Symbol autocomplete | "Two keystrokes, not retyping." | Recent symbols offered (up to 5). |
+| Auto chart link | "Your chart is already there." | A TradingView link is generated for the symbol when none is given. |
+| Auto session | "Tagged without thinking." | Session derived from entry time when left blank. |
+| Computed metrics | "No formulas." | P&L, pips, risk, R:R and R-multiple computed server-side from your inputs. |
+| Live management log | "Remember why you moved your stop." | Append-only timestamped events: notes, SL→BE, stop/target moves, partials, emotion. |
+| One-tap breakeven | "Move to BE in one tap." | A single action logs `sl_moved` at entry price. |
+| R-preset stops/targets | "Set the stop at +1R instantly." | Preset chips compute `entry ± R × distance`. |
+| Partial presets | "Close ½ fast." | ¼ / ½ / ¾ chips compute the size from current lots. |
+| Analytics | "Your real edge, shown." | 10 KPIs, equity/drawdown, R-distribution, discipline, calendar, breakdown. |
+| Mobile/PWA | "Install it like an app." | Manifest + service worker enable Add to Home Screen. |
 
-- **What the user can do:** create an account with email + password, confirm via emailed link, sign
-  in, sign out.
-- **Rules / side effects:** password minimum 8 characters; confirm-password must match; signup
-  requires email confirmation (link lands on `/auth/callback`, which exchanges the code for a
-  session). Unauthenticated requests to any non-public route redirect to `/login`; authenticated
-  users hitting `/login` or `/signup` redirect to `/`. Server Actions independently re-check the
-  session via `requireUser()`.
-- **Entry points:** `/login`, `/signup`, `/auth/callback`, `proxy.ts`, `app/login/actions.ts`.
-- **Status:** implemented. Password reset is **documented-only** (managed in the Supabase dashboard,
-  `SUPABASE_SETUP.md:112`) — there is no in-app reset flow.
+### 2.4 Objection handling
 
-### Trade capture (core workflow)
+| Objection | Honest response angle |
+| --- | --- |
+| "Does it sync with my broker?" | No — you enter trades by hand, on purpose. That's why logging takes seconds and why it captures *why* you traded, which a broker feed never can. |
+| "Is there live pricing?" | No. You enter the exit price when you close. No market-data dependency, no wrong quotes. |
+| "Is my data private?" | Each account sees only its own trades; the database is locked down so only the app's server can read it. |
+| "Do I need to set anything up?" | No import, no broker connection, no spreadsheet. Create an account and log. |
+| "Why not a free spreadsheet?" | A spreadsheet doesn't remember your context, autocomplete symbols, compute R, or journal your management decisions — and you won't open it on your phone. |
+| "Will I lose my data if I stop paying?" | **PLANNED** — a paid product implies data export and a clear retention policy. Do not promise specifics until billing ships. |
 
-- **What the user can do:** log a trade from the homepage form (symbol, direction, entry, exit,
-  size, times), or from a **Quick Log** drawer on mobile. Add optional context: stop/target, risk %,
-  timeframe, session, setup, emotion, followed-plan toggle, chart URL, comma-separated tags, notes.
-- **Rules / side effects:** required fields are symbol, direction (`long`/`short`) and entry price
-  (`app/actions.ts:41-57`); everything else optional. P&L, pips, risk amount, R:R and R-multiple are
-  computed server-side from the submitted fields. Timestamps are computed in the browser as Unix
-  seconds so the server never guesses a timezone (`app/actions.ts:29-39`). `chart_url` auto-fills to
-  a TradingView chart link for the symbol when omitted (`lib/calc.ts:129-134`). Session auto-derives
-  when blank. The form remembers the last-used context values in `localStorage`
-  (`tradeFormLastValues`) and offers recent symbols as autocomplete (`fetchRecentSymbols`, 5 max).
-  Lot-size presets `0.01, 0.1, 1.0, 5.0, 10`.
-- **Entry points:** `/` homepage form (`components/TradeForm.tsx`), mobile FAB → Quick Log drawer
-  (`components/QuickLogDrawer.tsx`, `components/BottomNav.tsx`), Server Action `addTrade`.
-- **Status:** implemented.
+### 2.5 Claims guardrails (binding)
 
-### Position lifecycle and live prices
+Do **not** claim, imply, or show any of the following — none are implemented:
 
-- **What the user can do:** see all open positions (no exit price) on the homepage and **Close at
-  Market** by confirming an exit price.
-- **Rules / side effects:** the close flow pre-fills the exit price from a live quote but requires
-  user confirmation; closing sets `exit_time` to now and recomputes P&L/pips/R. Open-position prices
-  are polled client-side every 15 seconds (`components/OpenPositions.tsx:21`) via `/api/price`.
-  Closing an already-closed trade is a no-op.
-- **Entry points:** homepage **Open Positions** panel; `closeTrade` Server Action; `/api/price`.
-- **Status:** implemented (polling, not a streaming feed). Quote sources: Binance for crypto,
-  Yahoo Finance for metals/forex/other (`lib/prices.ts`); returns 404 when no source resolves, and
-  the UI falls back to manual entry.
+- **No AI / no automated insights / no "learns your patterns."**
+- **No broker or exchange sync, no auto-import, no CSV import.** Trades are entered manually.
+- **No live market data, quotes, or streaming.** There is no price feed.
+- **No trade execution** and no broker connection of any kind.
+- **No trade replay, backtesting, or simulators.**
+- **No prop-firm tools, challenge tracking, or payout dashboards.**
+- **No real-time anything.** Stats recalculate on navigation/refresh; nothing is streamed.
+- **No teams, sharing, mentors, or social features.** Each journal is single-user.
+- **No billing yet.** Do not advertise a live price until checkout exists (**PLANNED**).
+- **No import/export yet** (the old one-time SQLite migration script has been removed).
+- **No native iOS/Android app.** It is an installable PWA (web).
+- **No password reset inside the app** (managed externally).
+- **No automated tests or CI** — irrelevant to copy, but do not claim enterprise-grade assurance.
+- The word **"real-time"** must not appear in relation to stats or prices.
 
-### Trade management (list / detail / edit / delete)
+---
 
-- **What the user can do:** browse recent trades (homepage) and full history (`/trades`, up to 100),
-  open a trade detail page, edit a trade, delete a trade.
-- **Rules / side effects:** detail pages number the trade within the user's journal by entry time
-  (`getTradePosition`). Desktop shows a spec-sheet table; mobile shows ticket rows with
-  swipe-to-edit/delete. Delete requires a confirmation drawer/dialog. All mutations revalidate `/`,
-  `/trades` and `/analytics`.
-- **Entry points:** `/`, `/trades`, `/trades/[id]`, `/trades/[id]/edit`;
-  `components/TradeList.tsx`, `EditTradeForm.tsx`, `DeleteTradeDrawer.tsx`, `SwipeRow.tsx`.
-- **Status:** implemented.
+## 3. Product truth — what it does and how it operates
 
-### Analytics
+This is the detail a landing page needs to be accurate: the user-facing behaviours, inputs, outputs,
+and edge cases.
 
-- **What the user can do:** review a dashboard for a selected range (`1D…ALL`): KPI strip (net P&L,
-  expectancy, profit factor, win rate, avg R, best/worst), equity curve with peak/max drawdown,
-  R-multiple distribution histogram, discipline & timing (stop/risk coverage, plan-followed %,
-  streaks, hold time), daily P&L calendar, and a breakdown table grouped by symbol, setup, session,
-  timeframe, emotion, plan, direction, weekday, or hour.
-- **Rules / side effects:** analytics run entirely client-side over up to 5000 closed trades loaded
-  from `getClosedTrades` (`lib/analytics.ts`, `components/analytics/AnalyticsDashboard.tsx`). Daily
-  and hourly buckets use the viewer's IANA timezone; the dashboard gates rendering behind a
-  client-only mount signal to avoid hydration mismatches. No server-side aggregation.
-- **Entry points:** `/analytics`.
-- **Status:** implemented.
+### 3.1 Capture — logging a trade
 
-### Appearance
+**What the user does.** Opens `/` (home) and sees the log form as the first thing on the page — the
+journal *is* the form. On mobile, the center **+** in the bottom dock opens a **Quick Log** drawer
+with the same fields.
 
-- **What the user can do:** switch theme between dark, light and system, persisted in
-  `localStorage` and a cookie so SSR matches first paint.
-- **Entry points:** theme toggle in the page header (`components/ThemeToggle.tsx`, `lib/theme.ts`).
-- **Status:** implemented.
+**Required fields:** symbol, direction (`long`/`short`), entry price. **Everything else is
+optional** — exit price, size, times, stop/target, risk %, timeframe, session, setup, emotion,
+plan-followed, chart URL, tags, notes.
 
-### Import / migration (operational, not in-app)
+**How it operates (mechanics worth describing):**
 
-- **What it does:** one-time CLI copies every row from a legacy local SQLite `trades.db` into
-  Supabase, assigns ownership to `OWNER_USER_ID` or the oldest auth user, skips duplicate ids, and
-  re-syncs the identity sequence. An earlier migration SQL backfills `user_id` for pre-multi-user
-  data.
-- **Rules / side effects:** requires `POSTGRES_URL`; not exposed in the UI; manual, idempotent.
-- **Entry points:** `scripts/migrate-trades.mjs` (`npm run migrate:supabase`),
-  `scripts/migrations/0001_add_user_id.sql`.
-- **Status:** implemented. There is **no** runtime import/export feature.
+- **Remembered context.** The form restores the last-used symbol, risk %, timeframe, session,
+  setup, emotion and lot size from `localStorage`, so repeat logging is mostly confirm-and-save.
+- **Autocomplete.** Recent symbols (up to 5) are offered.
+- **Presets.** Lot-size presets `0.01, 0.1, 1.0, 5.0, 10`; timeframe presets `M5, M15, M30, H1, H4,
+  D1`; session presets `Asian, London, New York, Overlap`; setup presets `Breakout, Pullback,
+  Reversal, Continuation, Range`; emotion presets `Calm, Confident, Anxious, Fearful, FOMO,
+  Revenge`.
+- **Auto chart link.** If no chart URL is given, one is generated for the symbol.
+- **Auto session.** If session is left blank, it is derived from the entry hour (UTC).
+- **Computed metrics.** P&L, pips, risk amount, risk:reward and R-multiple are computed
+  server-side from the submitted fields — the user never does math.
+- **Time handling.** Timestamps are computed in the browser as Unix seconds (the only place the
+  user's timezone is known) so the server never guesses a zone.
+- **Feedback.** A toast confirms the save; the trade appears in Recent Trades and counts into stats.
 
-### Notifications
+**Edge cases.** An open position (no exit price) saves without P&L and appears under Open Positions.
+P&L requires both an exit price and a lot size. Tags are a comma-separated string, split on display.
 
-- **What the user gets:** in-app toast confirmations for saves/closes (`sonner`,
-  `components/Toaster.tsx`). The only email is the Supabase signup-confirmation message.
-- **Status:** partial — no email notifications, digests, alerts, or reminders.
+### 3.2 Open positions
 
-### Not applicable in this product
+**What the user sees.** A panel listing every trade with no exit price: symbol, direction, `Open`
+stamp, entry, size, risk (amount and/or %), the **current stop** (marked "live" if it was moved),
+**time in trade** (ticking), and an "N updates" badge counting management events.
 
-Billing, admin console, teams/sharing, and feature flags are **absent** (see §8).
+**What the user can do.** Tap **Manage** to log a management event (§3.3), or **Close Position** and
+enter an exit price by hand. Closing stamps the exit time, recomputes P&L/pips/R and appends a
+`closed` event, so the position leaves the panel.
 
-## 5. User journeys
+**Important honesty.** There is **no live-price integration**. The exit price is always entered by
+hand; the app deliberately does not fetch quotes.
 
-1. **New user → first successful trade**
-   1. Open `/signup`, enter email + password (≥ 8) + confirmation.
-   2. Submit; Supabase emails a confirmation link; user sees "check your email" on `/login`.
-   3. Click the link → `/auth/callback` exchanges the code for a session → redirected to `/`.
-   4. Homepage shows the empty journal; user enters symbol/direction/entry/exit and saves.
-   5. Toast "Trade logged"; the trade appears in Recent Trades and counts in the stats panel.
+### 3.3 Live management journal (the signature feature)
 
-2. **Returning user's daily logging loop**
-   1. Land on `/` (already authenticated).
-   2. Form pre-fills remembered context values from `localStorage` and offers recent symbols.
-   3. Enter the trade, optionally open "Add Context" to add stop/target, risk, timeframe, session,
-      setup, emotion, plan, tags, notes.
-   4. Save; stats and the open-positions panel refresh.
+**What the user does.** While a position is open (from Open Positions or the trade's detail page),
+they open the management composer and log what they did. A friendly note box sits on top; below it,
+plain-language action rows:
 
-3. **Mobile quick log**
-   1. On a phone, tap the center **+** FAB in the bottom dock.
-   2. The Quick Log drawer slides up with all fields; recent symbols load for autocomplete.
-   3. Save closes the drawer and refreshes the journal.
+| Action | Labels seen | Behavior |
+| --- | --- | --- |
+| Move stop to breakeven | "Move stop to breakeven" | One tap; logs `sl_moved` at entry price. Disabled once already at BE. |
+| Move stop | "Move stop" | Price input + chips (`Breakeven`, `+0.5R`, `+1R`) + optional reason. |
+| Move target | "Move target" | Price input + chips (`Entry`, `2R`) + optional reason. |
+| Take partial profits | "Take partial profits" | Size input + `¼ / ½ / ¾` preset chips + optional exit price + reason. |
+| Emotion | "How am I feeling?" | One-tap emotion tags. |
+| Note | "What's happening with this trade?" | Free text; Enter to save. |
 
-4. **Open → close position at market**
-   1. A trade saved without an exit price appears under Open Positions with live P&L.
-   2. Tap "Close at Market"; the drawer/dialog pre-fills the live price.
-   3. Confirm; `exit_time` and P&L/R are computed and the position leaves Open Positions.
+**How it operates.**
 
-5. **Review a trade's detail**
-   1. From the list (table row or mobile ticket), open `/trades/[id]`.
-   2. See the result banner (P&L, R, pips, side), trade details, risk management, context stamps,
-      journal (tags/notes) and the TradingView chart preview.
-   3. Use Edit Trade or Delete.
+- Every log is an **append-only event** with a timestamp, so the trade's history is complete.
+- `opened` and `closed` events are written automatically — a timeline exists with zero extra input.
+- **Entry values never change.** Moving a stop updates *display mirrors* only
+  (`current_stop_price`, `current_take_profit_price`, `current_lot_size`, `last_managed_at`);
+  `stop_loss_price`, `take_profit_price` and `lot_size` stay immutable so R math is stable.
+- Every log can be **undone** immediately from the confirmation toast; removing an event recomputes
+  the mirrors from what remains.
+- Events appear on a **vertical timeline** on the trade detail page, with a compact stamp per kind
+  (`OPEN`, `NOTE`, `SL`, `TP`, `PART`, `EMO`, `THESIS`, `CLOSE`) and any price/size detail.
+- For analytics, each closed trade collapses to one **management style** with precedence
+  `partial > trailed > moved_be > none`.
 
-6. **Analyse performance**
-   1. Open `/analytics`; pick a range tab.
-   2. Scan KPIs, equity curve/drawdown, R-distribution, discipline, calendar.
-   3. Change "Group by" to pivot the breakdown (symbol/setup/session/emotion/…).
+**Why it matters (the message):** most journals record outcomes; chrt records **decisions**. This is
+the feature to differentiate on.
 
-7. **Edit or delete a trade**
-   1. Detail → Edit Trade → `/trades/[id]/edit`, change fields, save (revalidates the journal).
-   2. Or delete: confirmation drawer/dialog → row removed from all surfaces.
+### 3.4 Analytics
 
-8. **Failure / edge paths**
-   - **Unauthenticated:** any protected route redirects to `/login`; signed-in users are bounced off
-     `/login` and `/signup`.
-   - **Bad signup input:** missing fields, short password, or mismatched confirmation redirect back
-     with an error message.
-   - **Expired/invalid confirm link:** `/auth/callback` redirects to `/login` with an error.
-   - **No live price:** `/api/price` returns 404; the close flow falls back to manual exit entry.
-   - **Empty states:** no trades → "No trades on record"; no closed trades in range → the equity
-     curve shows an empty message.
+**What the user gets.** A dashboard at `/analytics`, over a selected range
+(`1D, 7D, 30D, 90D, YTD, ALL`):
 
-## 6. Surfaces
+- **KPI strip:** net P&L, expectancy, profit factor, win rate, average R, best/worst.
+- **Equity curve** with peak and max drawdown.
+- **R-multiple distribution** histogram, binned adaptively.
+- **Discipline & timing:** % of trades with a stop, % with a risk %, plan-followed %, win/loss
+  streaks, average hold time (and win vs loss hold time).
+- **Management stats:** % of trades managed, % moved to breakeven, % partialled, average events.
+- **Daily P&L calendar** with per-day aggregates.
+- **Breakdown table** grouped by any of **ten** dimensions: symbol, setup, session, timeframe,
+  emotion, plan, management, direction, weekday, hour.
 
-**Web routes** (all rendered by this Next.js app; `dynamic = "force-dynamic"` on data pages):
+**How it operates.** All metrics are computed **in the browser** from up to 5,000 closed trades —
+there is no server-side aggregation and no streaming. Daily and hourly buckets use the **viewer's
+IANA timezone**, so the calendar reflects local time. The dashboard waits for a client mount signal
+before rendering to avoid hydration mismatches.
+
+**Date handling for time ranges.** `1D` means "since local midnight" and `YTD` means "since Jan 1
+local"; other ranges roll back N days from now.
+
+### 3.5 Trade review (detail page)
+
+**What the user sees** at `/trades/[id]`:
+
+- **Result banner:** symbol, outcome stamp (win / break even / loss / open), and four cells — P&L,
+  R-multiple, pips, side.
+- **Trade Details** panel: entry, exit, size, entry time, exit time.
+- **Risk Management** panel (when risk was recorded): stop loss, current stop (if moved), take
+  profit, risk %, risk amount, risk:reward.
+- **Context** stamps: timeframe, session, setup, emotion, plan followed/broken.
+- **Management** panel: the full event timeline plus the composer to add more.
+- **Journal** panel: tags and notes.
+- **Chart** panel: a TradingView preview (snapshot image, embed, or an outbound link, depending on
+  what URL was saved).
+- **Edit Trade** and **Delete Trade** actions.
+
+The user can browse recent trades on the home page and the full history (up to 100) at `/trades`,
+which also shows a horizontal stats bar. Trades are numbered within the journal by entry time.
+
+### 3.6 Daily use, appearance, and privacy
+
+- **Installable.** A PWA manifest plus a pass-through service worker enable Add to Home Screen; the
+  service worker does not cache data (the app is always fresh).
+- **Mobile-first shell.** A bottom dock with a center **+** FAB; forms open as bottom-sheet drawers
+  on mobile and dialogs on desktop. The dock hides while an input is focused so the keyboard never
+  covers it.
+- **Themes.** Dark (canonical), light ("paper"), and system — remembered across visits and applied
+  before first paint.
+- **Account panel.** A profile menu shows the signed-in email and signs out. There is no settings
+  page.
+- **Privacy.** Every trade row is scoped to its owner; each read/write filters by the session user.
+  The database has row-level security enabled with no public policies, so only the app's server can
+  read or write — the client can't reach the data directly.
+- **Auth.** Email + password signup (minimum 8 characters, confirmation must match). Signup sends a
+  confirmation email; the link returns the user to the app and signs them in. Unauthenticated
+  visitors are redirected to `/login`; signed-in users are bounced away from `/login` and `/signup`.
+
+### 3.7 Supported markets
+
+The P&L math has built-in contract sizes for common instruments, with heuristics for unknown or
+broker-suffixed symbols:
+
+| Instrument | Contract size (units / 1.0 lot) |
+| --- | --- |
+| XAUUSD (gold) | 100 |
+| XAGUSD (silver) | 5000 |
+| FX majors (EURUSD, GBPUSD, USDJPY, …) | 100,000 |
+| USOIL (and WTI/Brent) | 1000 |
+| BTCUSD / ETHUSD | 1 |
+| Unknown / other | 100,000 (default) |
+
+Broker suffixes (`.a`, `-ecn`, etc.) are stripped automatically, and chart links are mapped to a
+TradingView-resolvable symbol (crypto → Binance, metals/FX → OANDA).
+
+### 3.8 What it explicitly does NOT do
+
+Carry this honesty into "what chrt isn't" copy and the FAQ:
+
+- No billing yet (**PLANNED**), no roles/admin, no teams/sharing.
+- No broker sync, no order execution, no live market data, no streaming.
+- No AI, no trade replay, no backtesting, no prop-firm tools.
+- No server-side analytics (all client-side).
+- No in-app import/export (the one-time SQLite migration script has been removed).
+- No settings/profile page beyond the account menu; no in-app password reset.
+- No automated tests or CI in the repository.
+- Not a native app — it is an installable web app (PWA).
+
+### 3.9 How the numbers are defined (for accurate copy)
+
+- **Outcome:** derived, never stored. `open` when there is no P&L; otherwise `win` if R ≥ 0.5,
+  `break_even` if 0 ≤ R < 0.5, `loss` if R < 0.
+- **R-multiple:** `(P&L ÷ risk amount) × risk unit`, where the risk unit is the trade's `risk %`
+  (defaults to 1). A 0.5%-risk trade that loses its full stop reads `-0.50R`. R is blank unless a
+  stop-loss and lot size were recorded.
+- **Pips:** raw price distance in the trade's direction.
+- **Profit factor:** gross profit ÷ gross loss (blank when there are no losses).
+- **Expectancy:** net P&L ÷ number of closed trades.
+
+---
+
+## 4. Pricing and plans — **PLANNED**
+
+> Billing is **not implemented**. This section defines the strategy so the landing page and product
+> can be built toward it. Do not publish a live price or checkout until it ships.
+
+### 4.1 Model
+
+Free + single Pro plan. No lifetime tier.
+
+| Plan | Price | What it includes |
+| --- | --- | --- |
+| **Free** | $0 | Up to **30 trades total**, fast capture, open positions, and basic stats (net P&L, win rate). No card required. |
+| **Pro** | **$5.99 / month** or **$49.99 / year** (~30% off) | Unlimited trades, the full analytics suite, the live management journal, trade detail, and TradingView charts. |
+
+### 4.2 Gating map
+
+| Capability | Free | Pro |
+| --- | --- | --- |
+| Trade logging | Up to 30 trades total | Unlimited |
+| Open positions + manual close | Yes | Yes |
+| Basic stats (net P&L, win rate) | Yes | Yes |
+| Live management journal (events, SL→BE, partials) | — | Yes |
+| Full analytics (equity/drawdown, R-distribution, calendar, breakdowns, discipline/management) | — | Yes |
+| Trade detail page + TradingView chart | — | Yes |
+| PWA install, themes | Yes | Yes |
+
+### 4.3 Rationale
+
+- The category's value band is **$15–30/month** (Tradervue $29.95, TradeZella $35, TradesViz $24.99,
+  TraderNest $19.95, PIP Tracer $24). chrt lacks broker auto-sync, AI and replay, so it should not
+  sit there.
+- The intended model is **consumer habit-app economics**: a low monthly price and a much cheaper
+  annual, converting on *speed and simplicity*, not feature volume.
+- **$5.99/mo** and **$49.99/yr** deliberately undercut every serious competitor while staying
+  sustainable for a lean product.
+- **Free = 30 trades total** acts as a hands-on trial: enough to feel the speed and build the habit,
+  capped so the paid layer is the natural next step.
+- No lifetime tier keeps the model recurring and simple; it can be added later if the audience
+  demands it.
+
+### 4.4 Prerequisites before charging (none are built)
+
+Treat these as required work, not marketing items:
+
+1. **Payments & subscriptions** (e.g. Stripe): checkout, monthly/annual plans, trials if any.
+2. **Customer portal:** view plan, update card, cancel — self-serve.
+3. **Refund policy** and clear terms; align with app-store-style expectations.
+4. **Server-side plan gating:** enforce the trade cap and Pro features on the server, not just the
+   UI.
+5. **Data export** and a clear data-retention policy (a paying user expects to own their data).
+6. **Terms of Service and Privacy Policy** pages.
+7. **Tax/VAT handling** for the regions you sell into.
+8. **Unaffected accuracy:** the 30-trade free cap must not corrupt stats or R math at the boundary.
+
+### 4.5 Pricing-page copy notes
+
+- Lead with the **annual value** (the "two months free" framing) and show monthly for flexibility.
+- Keep the free tier honest: "30 trades, no card."
+- No fake countdowns or "only today" urgency.
+- Until billing ships, either omit the price or label it clearly as coming soon.
+
+---
+
+## 5. Landing-page blueprint
+
+**Primary conversion:** "Start free" → `/signup`. **Secondary:** "Sign in" → `/login`.
+**Funnel:** cold trader → understands the speed/habit promise → sees the management-journal and
+analytics proof → trusts the simplicity and privacy → starts free → hits the cap → upgrades to Pro.
+
+Each section below lists its **purpose**, the **content it needs**, and a **headline direction**
+(an angle, not final copy).
+
+### 5.1 Navigation
+
+- **Purpose:** orientation and the primary CTA.
+- **Content:** the `[chrt]` wordmark; 3–4 anchor links (Features, Analytics, Pricing, FAQ); a
+  sign-in text link; a primary "Start free" button.
+- **Direction:** minimal, one row, no mega-menu. Mirror the product's header.
+
+### 5.2 Hero
+
+- **Purpose:** land the speed/habit promise in one glance.
+- **Content:** headline, one-line subhead, primary CTA ("Start free"), secondary text link
+  ("See how it works"), and a hero visual — a phone/browser shot of the log form with the numbers
+  filling themselves in.
+- **Directions to explore:** "Log a trade in seconds", "The journal you'll actually keep", "Your
+  trading journal, in seconds".
+- **Must communicate:** no setup, no broker connection, mobile, instant numbers.
+
+### 5.3 Problem / agitation
+
+- **Purpose:** make the status quo feel painful.
+- **Content:** 3 short points — spreadsheets are tedious and get abandoned; broker history says
+  *what* but not *why*; pro journals are bloated and expensive.
+- **Direction:** calm, factual, no fear-mongering.
+
+### 5.4 How it works (3 steps)
+
+- **Purpose:** show the loop is trivial.
+- **Content:** Step 1 — log the trade (a few fields, context remembered); Step 2 — manage it live
+  (note stop moves, partials, emotion); Step 3 — review the numbers (auto-computed stats and
+  analytics).
+- **Direction:** numbered, spec-sheet style, short verbs.
+
+### 5.5 Feature blocks
+
+One block per benefit pillar (§2.2), each with an icon/visual, a short heading, and 1–2 sentences
+using the mechanic in §2.3. Blocks: **speed of capture**, **computed numbers**, **live management
+journal**, **analytics**, **mobile/PWA**, **privacy**.
+
+### 5.6 Analytics showcase
+
+- **Purpose:** prove depth without intimidating.
+- **Content:** one strong visual (equity curve + KPI strip + calendar) with a short caption listing
+  what's included: KPIs, equity/drawdown, R-distribution, discipline, calendar, ten-way breakdown.
+- **Direction:** "See what actually works." Show, don't enumerate.
+
+### 5.7 Management-journal showcase (differentiator)
+
+- **Purpose:** make the unique feature unmissable.
+- **Content:** a mock of the timeline with stamps (`SL`, `PART`, `EMO`, `CLOSE`) and a note, plus a
+  short explanation that entry values never change.
+- **Direction:** "Record the decision, not just the outcome."
+
+### 5.8 Mobile / PWA
+
+- **Purpose:** reinforce phone-first daily habit.
+- **Content:** device mock, "install it like an app", one-handed logging, works offline-shell.
+- **Direction:** "Built for your phone."
+
+### 5.9 Privacy
+
+- **Purpose:** remove a real objection.
+- **Content:** per-account isolation; locked-down database; no broker credentials ever needed.
+- **Direction:** plain and short. Do not over-promise beyond §3.6.
+
+### 5.10 Comparison
+
+- **Purpose:** help the visitor place chrt.
+- **Content:** a small table vs **Spreadsheet**, **Broker history**, **Pro journals** across:
+  setup time, mobile, captured context, management log, price.
+- **Direction:** honest — acknowledge what chrt doesn't do (no broker sync) as a deliberate choice.
+
+### 5.11 Pricing
+
+- **Purpose:** convert.
+- **Content:** Free vs Pro (§4.1–4.2), annual-first framing, "30 trades, no card" free tier, FAQ
+  link for refunds/cancel.
+- **Direction:** one plan, no tiers-of-tiers.
+
+### 5.12 FAQ
+
+**Purpose:** answer objections inline. Each answer is drawn from §2.4 and §3.
+Suggested questions: Does it connect to my broker? Is there live pricing? How long does logging
+take? Is my data private? Do I need to set anything up? What happens after 30 trades? Can I cancel?
+Is there a mobile app? Can I export my data? (Answer honestly per §2.5 and §4.4.)
+
+### 5.13 Final CTA
+
+- **Purpose:** one last clear ask.
+- **Content:** short restatement of the promise + "Start free" → `/signup`.
+- **Direction:** quiet confidence, not hype.
+
+### 5.14 Footer
+
+- **Purpose:** trust and navigation.
+- **Content:** wordmark, minimal links (Features, Pricing, FAQ), **Terms** and **Privacy** (required
+  once billing ships), and a support contact.
+- **Direction:** single hairline-ruled row, matching the product's footer/hairline language.
+
+### 5.15 Visual direction
+
+The landing page must reuse `DESIGN_SYSTEM.md` — greyscale tokens, hairlines over shadows, zero
+radius, mono micro-labels, one signal red, dark/paper modes. The marketing site should look like a
+natural extension of the product, not a separate brand.
+
+---
+
+## 6. Proof and assets
+
+### 6.1 Usable proof
+
+- **Product facts** (§3) — mechanics are the proof: remembered context, auto chart links, computed
+  R, the event log, ten-way breakdown, timezone-aware calendar.
+- **Design craft** — the spec-sheet UI itself is a selling point; screenshots are the strongest
+  asset.
+- **Independence** — no broker connection, no credentials, no market-data dependency.
+
+### 6.2 Available assets in the repo
+
+| Asset | Location | Use |
+| --- | --- | --- |
+| Brand mark / maskable icon (light lockup) | `public/brand/chrt-mark.svg`, `chrt-maskable.svg` | Logo, favicons |
+| App icons | `public/icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `app/icon.svg`, `app/apple-icon.png` | PWA/social |
+| Design moodboard | `img/image.png`, `img/image copy*.png` | Internal reference only — these are brand/typography references ("SOURCE" identity; Helvetica Neue "Minimal" specimen showing the `#2E2E2E` and `#E8E8E8` palette). **Not product screenshots.** |
+
+> Fresh, high-resolution **product screenshots** (home log form, open positions with a live
+> timeline, analytics dashboard, trade detail) still need to be captured for the landing page.
+
+### 6.3 What is absent (and must not be faked)
+
+- No testimonials, reviews, ratings, logos, press, or user counts.
+- No usage/performance statistics.
+- No free-trial language until billing ships.
+- No screenshots of features that don't exist.
+
+Build proof from the product and its design; never fabricate social proof.
+
+---
+
+## 7. Technical reference (corrected)
+
+For engineers and anyone needing ground truth. Corrected against the current working tree.
+
+### 7.1 Stack
+
+| Item | Value |
+| --- | --- |
+| Framework | Next.js 16 (App Router; Next 16 `proxy` instead of middleware) |
+| Language | TypeScript |
+| UI | React 19, Tailwind CSS v4 (CSS-first), shadcn base-nova primitives, `@base-ui/react`, `lucide-react`, `sonner` |
+| Data | Supabase Auth + Postgres (via the `postgres` driver, `POSTGRES_URL`) |
+| Charts | hand-drawn SVG; TradingView for embedded/snapshot charts |
+
+### 7.2 Domain model
+
+```
+auth.users (Supabase)  1 ──<  public.trades  1 ──<  public.trade_events
+```
+
+- **User** — a Supabase Auth account. Not stored in an app-owned table; referenced by
+  `trades.user_id` with `ON DELETE CASCADE`.
+- **Trade** — one journal entry. Key fields: `id`, `user_id`, `symbol`, `direction`
+  (`long|short`), `entry_price`, `exit_price` (null = open), `lot_size`, `position_size` (legacy,
+  not surfaced), `stop_loss_price`, `take_profit_price`, `risk_percent`, `risk_amount`,
+  `risk_reward_ratio`, `entry_time`/`exit_time` (Unix **seconds**), `pnl`, `pips`, `r_multiple`,
+  `timeframe`, `session`, `setup_type`, `emotional_state`, `followed_plan` (0/1), `chart_url`,
+  `tags`, `notes`, `created_at`; plus display mirrors `current_stop_price`,
+  `current_take_profit_price`, `current_lot_size`, `last_managed_at`.
+- **TradeEvent** — one row in an append-only management log: `id`, `trade_id`, `user_id`, `kind`,
+  `body`, `price`, `from_price`, `size`, `created_at` (Unix seconds). `kind ∈ {opened, note,
+  sl_moved, tp_moved, partial, size_changed, emotion, thesis, closed}`.
+
+**Authorization.** Every query filters by `user_id`. The server connects as the Postgres role and
+bypasses RLS, so `user_id` scoping *is* the authorization boundary. RLS is enabled with no policies
+on both tables, blocking the public Data API.
+
+### 7.3 Derived rules
+
+- **Outcome** — `win | break_even | loss | open`; `open` when `pnl` is null; closed uses R ≥ 0.5 →
+  win, `0 ≤ R < 0.5` → break-even, `R < 0` → loss (P&L sign fallback when R is absent). Threshold
+  constant `WIN_THRESHOLD_R = 0.5`.
+- **R-multiple** — `(pnl ÷ risk_amount) × r_unit`, `r_unit = risk_percent` when present else 1.
+  Null unless a stop and lot size exist.
+- **Contract size** — hard-coded table plus heuristics (see §3.7).
+- **Auto session** — derived from the UTC hour as `Asia` / `London` / `New York` / `Sydney` when
+  blank. *Known mismatch:* these labels overlap only partly with the form's presets
+  (`Asian`, `Overlap`).
+- **Analytics dimensions** — 10: `symbol, setup_type, session, timeframe, emotional_state,
+  followed_plan, management, direction, weekday, hour`. Ranges: `1D, 7D, 30D, 90D, YTD, ALL`.
+- **Management style** — collapses events to `partial > trailed > moved_be > none`.
+
+### 7.4 Routes
 
 | Route | Access | Purpose |
 | --- | --- | --- |
-| `/` | authenticated | Home: log form, 30-day stats, open positions, 10 recent trades |
-| `/trades` | authenticated | Full history (100), horizontal stats bar |
-| `/trades/[id]` | authenticated | Trade detail |
+| `/` | authenticated | Home: log form, 30-day stats, open positions, recent trades |
+| `/trades` | authenticated | Full history (100) + horizontal stats bar |
+| `/trades/[id]` | authenticated | Trade detail (banner, risk, context, timeline, journal, chart) |
 | `/trades/[id]/edit` | authenticated | Edit trade |
 | `/analytics` | authenticated | Analytics dashboard |
-| `/login` | public | Sign in |
-| `/signup` | public | Create account |
+| `/login`, `/signup` | public | Auth |
 | `/auth/callback` | public | Email-confirmation code exchange (route handler) |
-| `/api/price?symbol=` | gated by `proxy.ts` | Live price quote (Binance/Yahoo) |
-| `/manifest.webmanifest`, `/icon-*.png` | public | PWA metadata and icons |
+| `/manifest.webmanifest`, icons | public | PWA metadata |
 
-**Other clients:** none. The app is installable as a PWA (`display: standalone`,
-`app/manifest.ts`) but has no separate mobile/desktop/CLI client, no worker, and no cron job.
+Route files live in route groups: `app/(app)/…` (authenticated) and `app/(auth)/…` (public), so the
+auth pages never download the app shell.
 
-**Access model:** two tiers only — public (`/login`, `/signup`, `/auth/*`) and authenticated
-(everything else). No admin tier.
-
-## 7. Integrations and external systems
-
-Env var names only (see `.env.example`); no values are reproduced here.
+### 7.5 Integrations
 
 | System | Used for | Location |
 | --- | --- | --- |
-| **Supabase Auth** (`@supabase/ssr`) | Email/password sign-in, signup, email confirmation, cookie session refresh | `lib/supabase/server.ts`, `app/login/actions.ts`, `app/auth/callback/route.ts`, `proxy.ts` |
-| **Supabase Postgres** (`postgres` driver, `POSTGRES_URL`) | All trade persistence; RLS enabled with no policies so only the server role can read/write | `lib/db.ts`, `scripts/supabase-schema.sql` |
-| **Binance public API** (`api.binance.com`) | Live crypto prices for close-at-market | `lib/prices.ts:26-36` |
-| **Yahoo Finance chart API** (`query1.finance.yahoo.com`) | Live metals/forex/other prices | `lib/prices.ts:38-61` |
-| **TradingView** | Auto-generated chart links, embeddable widget, and snapshot images via the CDN | `lib/calc.ts:114-134`, `lib/tradingview.ts`, `components/ChartPreview.tsx` |
-| **Google Fonts via `next/font`** | Geist Mono (`--font-geist-mono`) | `app/layout.tsx:9-13` |
+| Supabase Auth (`@supabase/ssr`) | Sign-in, signup, email confirmation, session cookie refresh, auth gate | `lib/supabase/*`, `app/(auth)/login/actions.ts`, `app/auth/callback/route.ts`, `proxy.ts` |
+| Supabase Postgres (`postgres`) | All persistence | `lib/db.ts`, `scripts/supabase-schema.sql` |
+| TradingView | Auto chart links, snapshot images, embeds | `lib/calc.ts`, `lib/tradingview.ts`, `components/ChartPreview.tsx` |
+| Google Fonts (`next/font`) | Geist Mono | `app/layout.tsx` |
 
-Environment variables: `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-Optional migration variable: `OWNER_USER_ID` (`scripts/migrate-trades.mjs:71`).
-No Stripe, Resend, OpenAI, S3, Sentry, PostHog, or other SaaS integrations exist in the code.
+Env vars: `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+No Stripe, Resend, OpenAI, S3, Sentry, PostHog, Binance, or Yahoo integrations exist.
 
-## 8. What it explicitly does NOT do
+### 7.6 Key files
 
-- **No billing or monetization.** No Stripe/subscription/tier code, no paywalls. The red `signal`
-  color is a design accent for losses/danger, not a "Pro" gate.
-- **No roles, admin, or moderation.** One role (authenticated user); no admin routes.
-- **No teams, workspaces, or sharing.** Each account's journal is private and isolated by
-  `user_id`; there is no invite or collaboration feature.
-- **No broker/exchange sync and no order execution.** Trades are entered manually; the only
-  external price use is a read-only quote for closing a position.
-- **No real-time streaming.** Stats recompute on navigation/revalidation; only open-position prices
-  poll (15s). *(README's "Real-time stats" is marketing shorthand, not a live feed.)*
-- **No server-side analytics.** All metrics are computed in the browser from up to 5000 rows.
-- **No in-app import/export.** No CSV/PDF/Sheets export; the only import is the one-time SQLite CLI
-  script.
-- **No settings/profile page.** Theme is the only user preference; account management (password
-  reset, user deletion) happens in the Supabase dashboard.
-- **No password-reset flow in the app** (documented-only; `SUPABASE_SETUP.md:112`).
-- **No automated tests or CI** in the repository.
-- **No documented ingestion API.** `lib/calc.ts`'s header comment mentions an "ingestion API", but
-  no ingestion route exists — only `/api/price`. *(Documentation/code mismatch.)*
+| Concern | File(s) |
+| --- | --- |
+| Tokens, component classes, motion | `app/globals.css` |
+| Root layout, boot script, fonts | `app/layout.tsx` |
+| Theme logic | `lib/theme.ts` |
+| Metrics math | `lib/calc.ts` |
+| Analytics | `lib/analytics.ts` |
+| Events metadata | `lib/events.ts` |
+| Data access + types | `lib/db.ts` |
+| Server actions | `app/actions.ts`, `app/(auth)/login/actions.ts` |
+| Auth gate | `proxy.ts` |
+| Capture form / quick log | `components/TradeForm.tsx`, `components/QuickLogDrawer.tsx` |
+| Open positions / management | `components/OpenPositions.tsx`, `components/ManagePosition.tsx`, `components/TradeEventComposer.tsx`, `components/TradeEventTimeline.tsx`, `components/TimeInTrade.tsx` |
+| Analytics UI | `components/analytics/*` |
+| Shell | `app/(app)/layout.tsx`, `components/PageHeader.tsx`, `components/BottomNav.tsx` |
+| Schema | `scripts/supabase-schema.sql`, `scripts/migrations/*` |
 
-## 9. Glossary
+### 7.7 Corrections and known mismatches
 
-- **Trade** — one journal entry: a symbol, a direction, an entry, and optionally an exit, size, risk
-  and context.
-- **Open position** — a trade with no `exit_price`/`pnl`; shown in the Open Positions panel with a
-  live (polled) price.
-- **Close at market** — confirming an exit price for an open position, which stamps `exit_time` and
-  computes the result.
-- **Outcome** — derived label `win` / `break_even` / `loss` / `open`; win threshold is R ≥ 0.5.
-- **R-multiple** — profit divided by money risked, scaled by `risk_percent` so a full stop-out reads
-  `-risk_percent` R; blank when no stop-loss/lot size was recorded.
-- **R unit / risk %** — `risk_percent`; the % of account risked, used as the R denominator scale.
+- **Deleted:** `app/api/price/route.ts`, `lib/prices.ts`, and `scripts/migrate-trades.mjs` (and the
+  `npm run migrate:supabase` script) — there is no live pricing or in-app import. Any copy or README
+  referencing them is stale.
+- **README** calls the stats "real-time"; they are computed on navigation/refresh, not streamed.
+- `closeTrade`'s docstring still says the exit price is "pre-filled from the live price API" — the
+  live API no longer exists and the price is entered by hand.
+- `lib/calc.ts`'s header comment mentions an "ingestion API" that does not exist.
+- A **profile menu** (email + sign out) now exists via `components/ProfileMenu.tsx` /
+  `ProfileMenuPanel.tsx`, though there is still no settings page.
+- Analytics reads a projected column set (`getAnalyticsTrades`) plus `getManagementTrades`, not the
+  older `getClosedTrades`.
+
+---
+
+## 8. Glossary
+
+- **Trade** — one journal entry: symbol, direction, entry, and optionally exit, size, risk, context.
+- **Open position** — a trade with no exit price/P&L.
+- **Close position** — entering an exit price, which stamps the time and computes the result.
+- **Management event** — a timestamped row in a trade's event log (note, stop/target move, partial,
+  emotion). Recording one updates display mirrors only, never entry values.
+- **Outcome** — `win | break_even | loss | open`; win at R ≥ 0.5.
+- **R-multiple** — profit ÷ money risked, scaled by `risk_percent` (default 1); blank without a stop
+  and lot size.
+- **Risk unit / risk %** — the % of account risked, used as the R denominator scale.
 - **P&L** — realized profit/loss in the journal's single currency.
-- **Pips** — raw price distance moved in the trade's direction (`exit − entry`, signed).
-- **Lot size / contract size** — position size in standard lots and the units-per-lot multiplier
-  used for P&L math.
-- **Session** — the trading session a trade belongs to (e.g. London, New York); may be user-tagged
-  or auto-derived from UTC.
-- **Setup** — the trade pattern the user assigns (Breakout, Pullback, Reversal, …).
-- **Emotion** — the user's emotional state when entering (Calm, FOMO, Revenge, …).
-- **Followed plan** — boolean flag indicating whether the trade obeyed the trading plan.
-- **Trade position (#N)** — a trade's 1-based ordinal within the user's journal by entry time.
-- **Breakdown** — analytics table grouping results by one of nine dimensions.
-- **Spec sheet** — the monochrome, hairline-ruled visual language used throughout the UI.
+- **Pips** — signed raw price distance moved.
+- **Lot / contract size** — position size in standard lots and the units-per-lot multiplier.
+- **Session** — the trading session (e.g. London, New York); tagged or auto-derived from UTC.
+- **Setup** — the trade pattern (Breakout, Pullback, …).
+- **Emotion** — the trader's state at entry (Calm, FOMO, Revenge, …).
+- **Followed plan** — whether the trade obeyed the trading plan.
+- **Management style** — a closed trade collapsed to `none | moved_be | trailed | partial`.
+- **Breakdown** — the analytics table grouped by one of **ten** dimensions.
+- **Spec sheet** — chrt's monochrome, hairline-ruled visual language.
 
-## 10. Handoff blurb
+---
 
-> **chrt** is a private, single-user trading journal built as one Next.js 16 App Router app. A user
-> signs up with email/password (Supabase Auth + email confirmation), then logs trades by hand:
-> symbol, direction (long/short), entry/exit prices, optional size, risk, timeframe, session, setup,
-> emotion, plan flag, tags, notes and a TradingView chart link. The app computes P&L, pips,
-> risk/reward and R-multiple, tracks open positions with a polled live price and a "close at
-> market" flow, and provides a client-side analytics dashboard (KPIs, equity curve/drawdown,
-> R-distribution, discipline, daily calendar, 9-way breakdown). The core objects are an auth
-> **User** and their **Trades**, scoped by `user_id`; outcome is derived (win/break-even/loss/open,
-> win at R ≥ 0.5, not stored). Integrations are Supabase (Auth + Postgres), Binance and Yahoo
-> Finance for quotes, TradingView for charts, and Google Fonts. Do **not** assume billing, roles,
-> admin, teams/sharing, broker sync, order execution, streaming, server-side analytics, CSV/PDF
-> export, in-app password reset, or tests — none are implemented. This brief covers this app only.
+## 9. Handoff blurbs
+
+### 9.1 Marketing blurb (use as the seed for hero/body copy)
+
+> **chrt is the fastest way to journal your trades.** Open it, log a trade in seconds, and move on — it
+> remembers your context, pulls up your symbols, generates your chart link, and computes P&L, pips
+> and R for you. While a position is live, log what you actually did — moved your stop to breakeven,
+> took a partial, how you felt — and every entry lands on a timestamped timeline. Then see your real
+> numbers: win rate, expectancy, profit factor, equity curve, drawdown, R-distribution, a daily P&L
+> calendar, and a ten-way breakdown. No spreadsheets, no broker setup, no formulas. Just your
+> journal, on your phone. _(Billing: PLANNED — free up to 30 trades, then $5.99/month or $49.99/year.)_
+
+### 9.2 Technical blurb (for engineers and AI agents)
+
+> **chrt** is a private, single-user trade journal built as one Next.js 16 App Router app. A user
+> signs up with email/password (Supabase Auth + email confirmation), then logs trades by hand
+> (required: symbol, direction, entry; everything else optional). Metrics — P&L, pips, risk, risk:
+> reward, R-multiple — are computed server-side from the submitted fields; timestamps cross the wire
+> as browser-computed Unix seconds. Open positions are closed manually with a hand-entered exit
+> price (there is **no** live market data). While a position is open, the user logs management
+> events (notes, SL→BE, stop/target moves, partials, emotion) into an append-only `trade_events` log
+> with auto `opened`/`closed` rows; entry values are immutable and display mirrors are recomputed
+> from the log. `/analytics` computes 10 KPIs, equity curve/drawdown, R-distribution, discipline and
+> management stats, a daily calendar and a 10-way breakdown entirely client-side (≤5000 trades) in
+> the viewer's timezone. Integrations are Supabase (Auth + Postgres), TradingView and Google Fonts.
+> Billing is **not** implemented. Do not assume broker sync, auto-import, live pricing, streaming,
+> AI, replay, backtesting, exports, in-app password reset, teams, or tests.

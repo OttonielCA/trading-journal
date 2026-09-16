@@ -170,7 +170,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               id="entry_price"
               name="entry_price"
               required
-              step="0.01"
+              step="0.0001"
               defaultValue={trade.entry_price}
               className="field"
             />
@@ -181,7 +181,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               type="number"
               id="exit_price"
               name="exit_price"
-              step="0.01"
+              step="0.0001"
               defaultValue={trade.exit_price ?? ""}
               className="field"
             />
@@ -224,7 +224,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               type="number"
               id="stop_loss_price"
               name="stop_loss_price"
-              step="0.01"
+              step="0.0001"
               defaultValue={trade.stop_loss_price ?? ""}
               className="field"
             />
@@ -235,7 +235,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               type="number"
               id="take_profit_price"
               name="take_profit_price"
-              step="0.01"
+              step="0.0001"
               defaultValue={trade.take_profit_price ?? ""}
               className="field"
             />
@@ -373,6 +373,13 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
             className="btn btn-primary min-h-12 w-full sm:w-auto sm:px-8"
           >
             Update Trade
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push(`/trades/${trade.id}`)}
+            className="btn min-h-12 w-full sm:w-auto sm:px-8"
+          >
+            Cancel Edit
           </button>
         </div>
       </div>

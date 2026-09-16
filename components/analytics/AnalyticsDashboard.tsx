@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import type { Trade } from "@/lib/db";
+import type { ManagementFlags, Trade } from "@/lib/db";
+import { managementStyle, type ManagementStyle } from "@/lib/events";
 import {
   BREAKDOWN_DIMENSIONS,
   TIME_RANGES,
@@ -14,6 +15,7 @@ import {
   disciplineStats,
   filterByRange,
   holdTimeStats,
+  managementStats,
   rDistribution,
   type BreakdownDimension,
   type TimeRange,
@@ -31,7 +33,13 @@ import DisciplinePanel from "./DisciplinePanel";
 
 const subscribeNoop = () => () => {};
 
-export default function AnalyticsDashboard({ trades }: { trades: Trade[] }) {
+export default function AnalyticsDashboard({
+  trades,
+  managementFlags,
+}: {
+  trades: Trade[];
+  managementFlags: ManagementFlags[];
+}) {
   const [range, setRange] = useState<TimeRange>("30D");
   const [dim, setDim] = useState<BreakdownDimension>("symbol");
 
@@ -51,13 +59,18 @@ export default function AnalyticsDashboard({ trades }: { trades: Trade[] }) {
     () => filterByRange(trades, range),
     [trades, range]
   );
+  const managementByTrade = useMemo(() => {
+    const map = new Map<number, ManagementStyle>();
+    for (const f of managementFlags) map.set(f.trade_id, managementStyle(f));
+    return map;
+  }, [managementFlags]);
   const kpis = useMemo(() => computeKpis(filtered), [filtered]);
   const curve = useMemo(() => buildEquityCurve(filtered), [filtered]);
   const drawdown = useMemo(() => computeDrawdown(curve), [curve]);
   const streaks = useMemo(() => computeStreaks(filtered), [filtered]);
   const groups = useMemo(
-    () => breakdownBy(filtered, dim, timeZone),
-    [filtered, dim, timeZone]
+    () => breakdownBy(filtered, dim, timeZone, managementByTrade),
+    [filtered, dim, timeZone, managementByTrade]
   );
   const calendar = useMemo(
     () => calendarDaily(filtered, timeZone),
@@ -66,6 +79,14 @@ export default function AnalyticsDashboard({ trades }: { trades: Trade[] }) {
   const rdist = useMemo(() => rDistribution(filtered), [filtered]);
   const hold = useMemo(() => holdTimeStats(filtered), [filtered]);
   const discipline = useMemo(() => disciplineStats(filtered), [filtered]);
+  const management = useMemo(() => {
+    const ids = new Set(
+      filtered.map((t) => t.id).filter((id): id is number => id != null)
+    );
+    return managementStats(
+      managementFlags.filter((f) => ids.has(f.trade_id))
+    );
+  }, [filtered, managementFlags]);
   const tradesById = useMemo(() => {
     const map = new Map<number, Trade>();
     for (const t of filtered) {
@@ -127,6 +148,7 @@ export default function AnalyticsDashboard({ trades }: { trades: Trade[] }) {
               discipline={discipline}
               streaks={streaks}
               hold={hold}
+              management={management}
             />
           </Panel>
         </div>

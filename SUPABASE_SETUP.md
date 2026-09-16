@@ -50,6 +50,17 @@ by `user_id`:
 3. If you have more than one account and need a different owner, follow the
    comment at the top of that file.
 
+## 3d. Add the management event log (upgrading an existing project)
+
+Live trade management stores notes and actions in a new `trade_events` table
+and adds display-only mirror columns to `trades`. On an existing project:
+
+1. **SQL Editor → New query** and run `scripts/migrations/0002_trade_events.sql`.
+2. The migration creates `trade_events` (with RLS) and adds
+   `current_stop_price`, `current_take_profit_price`, `current_lot_size` and
+   `last_managed_at` to `trades`. Entry values are left untouched, so existing
+   R-multiples do not change.
+
 
 ## 4. Fill in `.env.local`
 
@@ -63,15 +74,9 @@ Copy `.env.example` to `.env.local`, then fill in three values:
 
 ## 5. Import your existing trades
 
-```bash
-npm run migrate:supabase
-```
-
-This reads the local `trades.db` and inserts every row into Supabase
-(re-running is safe — rows with the same id are skipped). Rows are assigned to
-`OWNER_USER_ID` if set, otherwise to the oldest auth user. Keep `trades.db`
-around as a backup until you've confirmed everything looks right in the
-**Table Editor**.
+The one-off SQLite → Supabase importer (`scripts/migrate-trades.mjs`) has been
+removed now that the data has been migrated. If you ever need it again, recover
+it from git history and run it with `node --env-file=.env.local`.
 
 ## 6. Verify locally
 
@@ -103,7 +108,7 @@ npm run dev
 
 ## Notes
 
-- **Auth**: every route (including `/api/price` and Server Actions) is gated by
+- **Auth**: every route (including Server Actions) is gated by
   `proxy.ts`; unauthenticated requests redirect to `/login`. Server Actions
   also re-check the session via `requireUser()`.
 - **RLS**: the `trades` table has Row Level Security enabled with no policies —

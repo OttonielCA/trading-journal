@@ -20,7 +20,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { formatR, pnlColor, signedMoney } from "./format";
+import { formatPrice, formatR, pnlColor, signedMoney } from "./format";
 
 function outcomeClass(outcome: string): string {
   return outcome === "win"
@@ -96,10 +96,10 @@ function Body({ trade }: { trade: Trade }) {
 
       <div>
         <div className="spec-label-strong mb-1">Details</div>
-        <SpecRow label="Entry" value={`$${trade.entry_price.toFixed(2)}`} />
+        <SpecRow label="Entry" value={`$${formatPrice(trade.entry_price)}`} />
         <SpecRow
           label="Exit"
-          value={trade.exit_price ? `$${trade.exit_price.toFixed(2)}` : "—"}
+          value={trade.exit_price ? `$${formatPrice(trade.exit_price)}` : "—"}
         />
         <SpecRow label="Size" value={trade.lot_size ?? "—"} />
         <SpecRow label="Entry Time" value={formatTradeDateTimeLong(trade.entry_time)} />
@@ -117,14 +117,14 @@ function Body({ trade }: { trade: Trade }) {
           <SpecRow
             label="Stop"
             value={
-              trade.stop_loss_price ? `$${trade.stop_loss_price.toFixed(2)}` : "—"
+              trade.stop_loss_price ? `$${formatPrice(trade.stop_loss_price)}` : "—"
             }
           />
           <SpecRow
             label="Target"
             value={
               trade.take_profit_price
-                ? `$${trade.take_profit_price.toFixed(2)}`
+                ? `$${formatPrice(trade.take_profit_price)}`
                 : "—"
             }
           />

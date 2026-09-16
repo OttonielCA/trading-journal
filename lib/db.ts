@@ -55,6 +55,37 @@ export interface Trade {
   r_multiple?: number | null;
   pips?: number | null;
   chart_url?: string | null;
+  /** Display-only live state written by management actions; null = unchanged. */
+  current_stop_price?: number | null;
+  current_take_profit_price?: number | null;
+  current_lot_size?: number | null;
+  last_managed_at?: number | null;
+  /** Derived: a stop-to-breakeven event already exists (not a stored column). */
+  breakeven_moved?: boolean;
+  created_at?: number;
+}
+
+export type TradeEventKind =
+  | "opened"
+  | "note"
+  | "sl_moved"
+  | "tp_moved"
+  | "partial"
+  | "size_changed"
+  | "emotion"
+  | "thesis"
+  | "closed";
+
+/** One row in a trade's append-only management log. */
+export interface TradeEvent {
+  id?: number;
+  trade_id: number;
+  user_id?: string;
+  kind: TradeEventKind;
+  body?: string | null;
+  price?: number | null;
+  from_price?: number | null;
+  size?: number | null;
   created_at?: number;
 }
 
@@ -97,7 +128,14 @@ export async function getTrades(userId: string, limit = 50) {
 
 export async function getTradeById(userId: string, id: number) {
   const rows = await db()<Trade[]>`
-    SELECT * FROM trades WHERE id = ${id} AND user_id = ${userId}
+    SELECT t.*,
+      EXISTS (
+        SELECT 1 FROM trade_events e
+        WHERE e.trade_id = t.id AND e.user_id = t.user_id
+          AND e.kind = 'sl_moved' AND e.price = t.entry_price
+      ) AS breakeven_moved
+    FROM trades t
+    WHERE t.id = ${id} AND t.user_id = ${userId}
   `;
   return rows[0] ?? undefined;
 }
@@ -144,37 +182,165 @@ export async function getTradePosition(
   userId: string,
   tradeId: number
 ): Promise<number> {
-  const trade = await getTradeById(userId, tradeId);
-  if (!trade) return 0;
-
+  // Single round-trip: the correlated count runs only for the row that
+  // matches, and no row comes back if the trade isn't the user's.
   const [result] = await db()`
-    SELECT COUNT(*)::int AS position
-    FROM trades
-    WHERE user_id = ${userId} AND entry_time <= ${trade.entry_time}
+    SELECT (
+      SELECT COUNT(*)::int
+      FROM trades
+      WHERE user_id = ${userId} AND entry_time <= t.entry_time
+    ) AS position
+    FROM trades t
+    WHERE t.id = ${tradeId} AND t.user_id = ${userId}
   `;
-  return result.position as number;
+  return (result?.position as number | undefined) ?? 0;
 }
 
 export async function getOpenTrades(userId: string) {
   return await db()<Trade[]>`
-    SELECT * FROM trades
-    WHERE user_id = ${userId} AND exit_price IS NULL
-    ORDER BY entry_time DESC
+    SELECT t.*,
+      EXISTS (
+        SELECT 1 FROM trade_events e
+        WHERE e.trade_id = t.id AND e.user_id = t.user_id
+          AND e.kind = 'sl_moved' AND e.price = t.entry_price
+      ) AS breakeven_moved
+    FROM trades t
+    WHERE t.user_id = ${userId} AND t.exit_price IS NULL
+    ORDER BY t.entry_time DESC
+  `;
+}
+
+export async function createTradeEvent(
+  userId: string,
+  event: TradeEvent
+): Promise<number> {
+  const [row] = await db()`
+    INSERT INTO trade_events (trade_id, user_id, kind, body, price, from_price, size)
+    VALUES (
+      ${event.trade_id}, ${userId}, ${event.kind}, ${event.body ?? null},
+      ${event.price ?? null}, ${event.from_price ?? null}, ${event.size ?? null}
+    )
+    RETURNING id
+  `;
+  return row.id as number;
+}
+
+/** A trade's full event log, oldest first. */
+export async function getTradeEvents(userId: string, tradeId: number) {
+  return await db()<TradeEvent[]>`
+    SELECT * FROM trade_events
+    WHERE user_id = ${userId} AND trade_id = ${tradeId}
+    ORDER BY created_at ASC, id ASC
+  `;
+}
+
+/** Event counts keyed by trade id, for open-position badges. */
+export async function getEventCounts(
+  userId: string,
+  tradeIds: number[]
+): Promise<Record<number, number>> {
+  if (tradeIds.length === 0) return {};
+  const rows = await db()<{ trade_id: number; count: number }[]>`
+    SELECT trade_id, COUNT(*)::int AS count
+    FROM trade_events
+    WHERE user_id = ${userId} AND trade_id IN ${db()(tradeIds)}
+    GROUP BY trade_id
+  `;
+  const counts: Record<number, number> = {};
+  for (const row of rows) counts[row.trade_id] = row.count;
+  return counts;
+}
+
+/** Deletes an event and returns the trade it belonged to (for mirror resync). */
+export async function deleteTradeEvent(
+  userId: string,
+  id: number
+): Promise<number | undefined> {
+  const [row] = await db()`
+    DELETE FROM trade_events
+    WHERE id = ${id} AND user_id = ${userId}
+    RETURNING trade_id
+  `;
+  return row?.trade_id as number | undefined;
+}
+
+export interface ManagementFlags {
+  trade_id: number;
+  partial: boolean;
+  trailed: boolean;
+  moved_be: boolean;
+  event_count: number;
+}
+
+/**
+ * Per (closed) trade management flags for the analytics breakdown: whether any
+ * event was a partial, a stop move away from entry (trailed), or a stop move
+ * to entry (breakeven).
+ */
+export async function getManagementTrades(
+  userId: string
+): Promise<ManagementFlags[]> {
+  return await db()<ManagementFlags[]>`
+    SELECT
+      t.id AS trade_id,
+      COALESCE(bool_or(e.kind = 'partial'), false) AS partial,
+      COALESCE(bool_or(e.kind = 'sl_moved' AND e.price <> t.entry_price), false) AS trailed,
+      COALESCE(bool_or(e.kind = 'sl_moved' AND e.price = t.entry_price), false) AS moved_be,
+      COUNT(e.id)::int AS event_count
+    FROM trades t
+    LEFT JOIN trade_events e ON e.trade_id = t.id AND e.user_id = t.user_id
+    WHERE t.user_id = ${userId} AND t.pnl IS NOT NULL
+    GROUP BY t.id
   `;
 }
 
 /**
- * Closed trades for analytics, oldest first so callers can build an equity
- * curve directly. Capped so a runaway account can't ship the whole table to
- * the browser; revisit with server-side aggregation at scale.
+ * The subset of columns the analytics dashboard actually reads. `SELECT *` was
+ * dragging `notes`, `tags`, `chart_url`, and friends into the RSC payload even
+ * though nothing on that page renders them — `notes` alone can balloon the
+ * payload. Structurally assignable to `Trade` (the omitted fields are
+ * optional), so callers keep the richer type.
  */
-export async function getClosedTrades(userId: string, limit = 5000) {
-  return await db()<Trade[]>`
-    SELECT * FROM trades
+export type AnalyticsTrade = Pick<
+  Trade,
+  | "id"
+  | "symbol"
+  | "direction"
+  | "entry_price"
+  | "exit_price"
+  | "lot_size"
+  | "entry_time"
+  | "exit_time"
+  | "pnl"
+  | "pips"
+  | "r_multiple"
+  | "risk_percent"
+  | "risk_reward_ratio"
+  | "stop_loss_price"
+  | "take_profit_price"
+  | "timeframe"
+  | "session"
+  | "setup_type"
+  | "emotional_state"
+  | "followed_plan"
+>;
+
+/** Closed trades for analytics, projected to the columns the dashboard reads. */
+export async function getAnalyticsTrades(
+  userId: string,
+  limit = 5000
+): Promise<AnalyticsTrade[]> {
+  return (await db()<AnalyticsTrade[]>`
+    SELECT
+      id, symbol, direction, entry_price, exit_price, lot_size,
+      entry_time, exit_time, pnl, pips, r_multiple, risk_percent,
+      risk_reward_ratio, stop_loss_price, take_profit_price,
+      timeframe, session, setup_type, emotional_state, followed_plan
+    FROM trades
     WHERE user_id = ${userId} AND pnl IS NOT NULL
     ORDER BY COALESCE(exit_time, entry_time) ASC
     LIMIT ${limit}
-  `;
+  `);
 }
 
 export async function getStatsSince(userId: string, cutoff: number) {
@@ -210,4 +376,19 @@ export async function getStats(userId: string, days = 30) {
 /** Closed-trade stats for the current calendar day in the viewer's timezone. */
 export async function getTodayStats(userId: string, timeZone?: string) {
   return getStatsSince(userId, startOfDayInTimeZone(timeZone));
+}
+
+/**
+ * Whether an auth account already exists for this email. Emails are stored
+ * case-insensitively by Supabase, so compare on `lower()`. This connection runs
+ * as the postgres role, which can read the `auth` schema.
+ */
+export async function emailExists(email: string): Promise<boolean> {
+  const [row] = await db()`
+    SELECT 1 AS found
+    FROM auth.users
+    WHERE lower(email) = lower(${email})
+    LIMIT 1
+  `;
+  return row != null;
 }

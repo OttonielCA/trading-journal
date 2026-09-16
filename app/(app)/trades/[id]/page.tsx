@@ -1,12 +1,15 @@
 import { cookies } from "next/headers";
-import { getTradeById, getTradePosition } from "@/lib/db";
+import { getTradeById, getTradePosition, getTradeEvents } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
 import ChartPreview from "@/components/ChartPreview";
 import { notFound } from "next/navigation";
 import PageTransition from "@/components/PageTransition";
 import Link from "next/link";
 import DeleteTradeButton from "@/components/DeleteTradeButton";
+import TradeEventTimeline from "@/components/TradeEventTimeline";
+import TradeEventComposer from "@/components/TradeEventComposer";
 import { getTradeOutcome } from "@/lib/trade-status";
+import { formatPrice } from "@/components/analytics/format";
 import {
   TZ_COOKIE,
   formatTradeDateTimeLong,
@@ -71,6 +74,7 @@ export default async function TradeDetailPage({
   if (!trade) notFound();
 
   const tradePosition = await getTradePosition(user.id, parseInt(id));
+  const events = await getTradeEvents(user.id, trade.id!);
   const timeZone = parseTimeZoneCookie(
     (await cookies()).get(TZ_COOKIE)?.value
   );
@@ -169,10 +173,10 @@ export default async function TradeDetailPage({
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Panel title="Trade Details">
-            <SpecRow label="Entry Price" value={`$${trade.entry_price.toFixed(2)}`} />
+            <SpecRow label="Entry Price" value={`$${formatPrice(trade.entry_price)}`} />
             <SpecRow
               label="Exit Price"
-              value={trade.exit_price ? `$${trade.exit_price.toFixed(2)}` : "—"}
+              value={trade.exit_price ? `$${formatPrice(trade.exit_price)}` : "—"}
             />
             <SpecRow label="Size" value={trade.lot_size || "—"} />
             <SpecRow label="Entry Time" value={dateStr} />
@@ -186,15 +190,21 @@ export default async function TradeDetailPage({
                   label="Stop Loss"
                   value={
                     trade.stop_loss_price
-                      ? `$${trade.stop_loss_price.toFixed(2)}`
+                      ? `$${formatPrice(trade.stop_loss_price)}`
                       : "—"
                   }
                 />
+                {trade.current_stop_price != null && (
+                  <SpecRow
+                    label="Current Stop"
+                    value={`$${formatPrice(trade.current_stop_price)}`}
+                  />
+                )}
                 <SpecRow
                   label="Take Profit"
                   value={
                     trade.take_profit_price
-                      ? `$${trade.take_profit_price.toFixed(2)}`
+                      ? `$${formatPrice(trade.take_profit_price)}`
                       : "—"
                   }
                 />
@@ -258,6 +268,19 @@ export default async function TradeDetailPage({
             </Panel>
           </div>
         )}
+
+        <div className="mt-6">
+          <Panel title="Management" meta={`${events.length} event${events.length === 1 ? "" : "s"}`}>
+            <TradeEventTimeline
+              events={events}
+              timeZone={timeZone}
+              emptyLabel="No activity recorded for this trade."
+            />
+            <div className="mt-4 border-t border-hair pt-4">
+              <TradeEventComposer trade={trade} />
+            </div>
+          </Panel>
+        </div>
 
         {(trade.notes || trade.tags) && (
           <div className="mt-6">

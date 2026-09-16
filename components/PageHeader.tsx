@@ -46,16 +46,6 @@ export default function PageHeader() {
     };
   }, []);
 
-  // Auth pages render outside the app shell (see `isPublic` in proxy.ts); the
-  // header must never appear there.
-  if (
-    pathname === "/login" ||
-    pathname === "/signup" ||
-    pathname.startsWith("/auth")
-  ) {
-    return null;
-  }
-
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 

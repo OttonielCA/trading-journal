@@ -47,7 +47,6 @@ export async function proxy(request: NextRequest) {
   const isPublic =
     pathname === "/login" ||
     pathname === "/signup" ||
-    pathname === "/probe-header" ||
     pathname.startsWith("/auth");
 
   if (!user && !isPublic) {

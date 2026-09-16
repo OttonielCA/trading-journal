@@ -10,6 +10,7 @@ import { formatTradeDateTime } from "@/lib/dates";
 import TradeTicket from "@/components/TradeTicket";
 import SwipeRow from "@/components/SwipeRow";
 import DeleteTradeDrawer from "@/components/DeleteTradeDrawer";
+import { formatPrice } from "@/components/analytics/format";
 
 interface TradeListProps {
   trades: Trade[];
@@ -106,10 +107,10 @@ export default function TradeList({
                   {trade.direction}
                 </td>
                 <td className="data py-3.5 text-right">
-                  ${trade.entry_price.toFixed(2)}
+                  ${formatPrice(trade.entry_price)}
                 </td>
                 <td className="data py-3.5 text-right">
-                  {trade.exit_price ? `$${trade.exit_price.toFixed(2)}` : "—"}
+                  {trade.exit_price ? `$${formatPrice(trade.exit_price)}` : "—"}
                 </td>
                 <td className="data py-3.5 text-right">
                   {trade.lot_size || "—"}

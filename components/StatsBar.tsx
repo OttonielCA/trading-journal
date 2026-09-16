@@ -26,6 +26,23 @@ function pnlClass(n: number): string {
   return n > 0 ? "text-gain" : n < 0 ? "text-loss" : "text-be";
 }
 
+function StatRow({
+  label,
+  value,
+  valueClass = "",
+}: {
+  label: string;
+  value: React.ReactNode;
+  valueClass?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="spec-label">{label}</span>
+      <span className={`data text-sm ${valueClass}`}>{value}</span>
+    </div>
+  );
+}
+
 export default function StatsBar({
   stats,
   today,
@@ -42,15 +59,16 @@ export default function StatsBar({
       : 0;
   const winRateLabel = winRate.toFixed(1);
 
-  const avgWin =
-    stats.winning_trades > 0
-      ? (totalWins / stats.winning_trades).toFixed(2)
-      : "0.00";
+  const avgWinValue =
+    stats.winning_trades > 0 ? totalWins / stats.winning_trades : 0;
+  const avgLossValue =
+    stats.losing_trades > 0 ? Math.abs(totalLosses / stats.losing_trades) : 0;
+  const avgWin = avgWinValue.toFixed(2);
+  const avgLossAbs = avgLossValue.toFixed(2);
 
-  const avgLossAbs =
-    stats.losing_trades > 0
-      ? Math.abs(totalLosses / stats.losing_trades).toFixed(2)
-      : "0.00";
+  const profitFactor = totalLosses < 0 ? totalWins / Math.abs(totalLosses) : null;
+  const expectancy = stats.total_trades > 0 ? totalPnl / stats.total_trades : 0;
+  const payoff = avgLossValue > 0 ? avgWinValue / avgLossValue : null;
 
   if (mode === "horizontal") {
     const metrics: StatMetric[] = [
@@ -120,7 +138,7 @@ export default function StatsBar({
   const todayTrades = today?.total_trades ?? 0;
 
   return (
-    <div className="reg-marks border border-hair bg-panel p-5 sm:p-6">
+    <div className="reg-marks flex h-full flex-col border border-hair bg-panel p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between border-b border-hair pb-3">
         <span className="spec-label-strong">Performance</span>
         <span className="spec-label">30D</span>
@@ -159,20 +177,32 @@ export default function StatsBar({
         <Progress value={winRate} className="w-full" />
       </div>
 
-      <div className="mt-5 space-y-2.5 border-t border-hair pt-4">
-        <div className="flex items-center justify-between">
-          <span className="spec-label">Trades</span>
-          <span className="data text-sm">
-            {stats.winning_trades}W · {stats.losing_trades}L · {breakEvenTrades}BE
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="spec-label">Avg Win</span>
-          <span className="data text-sm text-gain">${avgWin}</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="spec-label">Avg Loss</span>
-          <span className="data text-sm text-loss">-${avgLossAbs}</span>
+      <div className="mt-auto space-y-2.5 border-t border-hair pt-4">
+        <StatRow
+          label="Trades"
+          value={`${stats.winning_trades}W · ${stats.losing_trades}L · ${breakEvenTrades}BE`}
+        />
+        <StatRow label="Avg Win" value={`$${avgWin}`} valueClass="text-gain" />
+        <StatRow
+          label="Avg Loss"
+          value={`-$${avgLossAbs}`}
+          valueClass="text-loss"
+        />
+
+        <div className="hidden space-y-2.5 border-t border-hair pt-4 lg:block">
+          <StatRow
+            label="Profit Factor"
+            value={profitFactor == null ? "—" : profitFactor.toFixed(2)}
+          />
+          <StatRow
+            label="Expectancy"
+            value={money(expectancy)}
+            valueClass={pnlClass(expectancy)}
+          />
+          <StatRow
+            label="Payoff"
+            value={payoff == null ? "—" : `${payoff.toFixed(2)}×`}
+          />
         </div>
       </div>
     </div>

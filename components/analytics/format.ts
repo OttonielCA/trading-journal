@@ -21,6 +21,15 @@ export function pct(n: number, digits = 1): string {
   return `${(n * 100).toFixed(digits)}%`;
 }
 
+/**
+ * Instrument prices quote in 2 decimals (indices, crypto) or up to 4 (forex,
+ * metals). Render at least 2 and the stored precision beyond that, trimming
+ * trailing zeros: 2650 -> "2650.00", 1.0850 -> "1.085", 1.08554 -> "1.0855".
+ */
+export function formatPrice(n: number): string {
+  return n.toFixed(4).replace(/(\.\d{2}\d*?)0+$/, "$1");
+}
+
 export function pnlColor(n: number | null | undefined): string {
   if (n == null) return "text-dim";
   return n > 0 ? "text-gain" : n < 0 ? "text-loss" : "text-be";

@@ -1,8 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { Toaster } from "@/components/ui/sonner";
 import { getTheme, THEME_EVENT, type SpecTheme } from "@/lib/theme";
+
+// Sonner (~37 kB) is only needed once a toast fires; sonner queues toasts
+// raised before the chunk resolves, so nothing is dropped.
+const Toaster = dynamic(
+  () => import("@/components/ui/sonner").then((mod) => mod.Toaster),
+  { ssr: false }
+);
 
 export default function AppToaster() {
   const [theme, setTheme] = useState<SpecTheme>("dark");

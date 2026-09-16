@@ -1,5 +1,10 @@
-import type { Trade } from "./db";
+import type { ManagementFlags, Trade } from "./db";
 import { getTradeOutcome, WIN_THRESHOLD_R } from "./trade-status";
+import {
+  MANAGEMENT_STYLES,
+  managementStyleLabel,
+  type ManagementStyle,
+} from "./events";
 
 /**
  * Pure analytics over a user's closed trades. No I/O: callers pass in the
@@ -15,6 +20,7 @@ export type BreakdownDimension =
   | "timeframe"
   | "emotional_state"
   | "followed_plan"
+  | "management"
   | "weekday"
   | "hour";
 
@@ -28,6 +34,7 @@ export const BREAKDOWN_DIMENSIONS: {
   { value: "timeframe", label: "Timeframe" },
   { value: "emotional_state", label: "Emotion" },
   { value: "followed_plan", label: "Plan" },
+  { value: "management", label: "Management" },
   { value: "direction", label: "Direction" },
   { value: "weekday", label: "Day" },
   { value: "hour", label: "Hour" },
@@ -143,6 +150,47 @@ export interface DisciplineStats {
   withRiskPct: number;
   planFollowedPct: number;
   avgRiskPercent: number | null;
+}
+
+export interface ManagementStats {
+  total: number;
+  managedPct: number;
+  movedBePct: number;
+  partialPct: number;
+  avgEvents: number;
+}
+
+/** Aggregate live-management behavior across closed trades. */
+export function managementStats(flags: ManagementFlags[]): ManagementStats {
+  const total = flags.length;
+  if (total === 0) {
+    return {
+      total: 0,
+      managedPct: 0,
+      movedBePct: 0,
+      partialPct: 0,
+      avgEvents: 0,
+    };
+  }
+
+  let managed = 0;
+  let movedBe = 0;
+  let partial = 0;
+  let events = 0;
+  for (const f of flags) {
+    if (f.partial || f.trailed || f.moved_be) managed++;
+    if (f.moved_be) movedBe++;
+    if (f.partial) partial++;
+    events += f.event_count;
+  }
+
+  return {
+    total,
+    managedPct: managed / total,
+    movedBePct: movedBe / total,
+    partialPct: partial / total,
+    avgEvents: events / total,
+  };
 }
 
 function closedTrades(trades: Trade[]): Trade[] {
@@ -361,7 +409,8 @@ const WEEKDAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 function dimensionKey(
   t: Trade,
   dim: BreakdownDimension,
-  timeZone: string
+  timeZone: string,
+  management?: Map<number, ManagementStyle>
 ): string {
   switch (dim) {
     case "symbol":
@@ -378,6 +427,10 @@ function dimensionKey(
       return t.emotional_state || "Untagged";
     case "followed_plan":
       return t.followed_plan === 0 ? "Broken" : "Followed";
+    case "management": {
+      const style = t.id != null ? management?.get(t.id) : undefined;
+      return managementStyleLabel(style ?? "none");
+    }
     case "weekday":
       return WEEKDAYS[zonedParts(eventTime(t), timeZone).weekday];
     case "hour": {
@@ -390,7 +443,8 @@ function dimensionKey(
 export function breakdownBy(
   trades: Trade[],
   dim: BreakdownDimension,
-  timeZone: string
+  timeZone: string,
+  management?: Map<number, ManagementStyle>
 ): GroupStat[] {
   const map = new Map<
     string,
@@ -405,7 +459,7 @@ export function breakdownBy(
   >();
 
   for (const t of closedTrades(trades)) {
-    const key = dimensionKey(t, dim, timeZone);
+    const key = dimensionKey(t, dim, timeZone, management);
     let bucket = map.get(key);
     if (!bucket) {
       bucket = {
@@ -442,6 +496,10 @@ export function breakdownBy(
     });
   }
 
+  if (dim === "management") {
+    const order = MANAGEMENT_STYLES.map((s) => s.label);
+    return stats.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  }
   if (dim === "weekday") {
     return stats.sort(
       (a, b) =>

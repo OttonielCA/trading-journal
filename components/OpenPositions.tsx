@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Trade } from "@/lib/db";
 import { closeTrade } from "@/app/actions";
-import { contractSize } from "@/lib/calc";
+import { formatPrice } from "@/components/analytics/format";
 import { toast } from "sonner";
+import ManagePosition from "@/components/ManagePosition";
+import TimeInTrade from "@/components/TimeInTrade";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Drawer,
   DrawerContent,
@@ -13,83 +16,35 @@ import {
   DrawerTitle,
   DrawerFooter,
 } from "@/components/ui/drawer";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface OpenPositionsProps {
   trades: Trade[];
+  /** Event counts keyed by trade id, for the "N updates" badge. */
+  eventCounts?: Record<number, number>;
 }
 
-const POLL_MS = 15000;
-
-function pnlClass(n: number | null): string {
-  if (n == null) return "text-dim";
-  return n > 0 ? "text-gain" : n < 0 ? "text-loss" : "text-be";
-}
-
-export default function OpenPositions({ trades }: OpenPositionsProps) {
+export default function OpenPositions({
+  trades,
+  eventCounts = {},
+}: OpenPositionsProps) {
   const router = useRouter();
-  const [prices, setPrices] = useState<Record<string, number>>({});
-  const [sources, setSources] = useState<Record<string, string>>({});
+  const isMobile = useIsMobile();
   const [closingId, setClosingId] = useState<number | null>(null);
   const [exitDraft, setExitDraft] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (trades.length === 0) return;
-    let cancelled = false;
-
-    async function poll() {
-      const symbols = Array.from(new Set(trades.map((t) => t.symbol)));
-      const nextPrices: Record<string, number> = {};
-      const nextSources: Record<string, string> = {};
-      await Promise.all(
-        symbols.map(async (symbol) => {
-          try {
-            const res = await fetch(
-              `/api/price?symbol=${encodeURIComponent(symbol)}`,
-              { signal: AbortSignal.timeout(8000) }
-            );
-            if (res.ok) {
-              const data = await res.json();
-              if (typeof data.price === "number" && data.price > 0) {
-                nextPrices[symbol] = data.price;
-                nextSources[symbol] = data.source;
-              }
-            }
-          } catch {
-            // price stays missing; UI falls back to "—"
-          }
-        })
-      );
-      if (!cancelled && Object.keys(nextPrices).length > 0) {
-        setPrices((prev) => ({ ...prev, ...nextPrices }));
-        setSources((prev) => ({ ...prev, ...nextSources }));
-      }
-    }
-
-    poll();
-    const interval = setInterval(poll, POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [trades]);
-
   if (trades.length === 0) return null;
-
-  function unrealizedPnl(trade: Trade): number | null {
-    const price = prices[trade.symbol];
-    if (price == null || !trade.lot_size) return null;
-    const diff =
-      trade.direction === "long"
-        ? price - trade.entry_price
-        : trade.entry_price - price;
-    return diff * trade.lot_size * contractSize(trade.symbol);
-  }
 
   function startClose(trade: Trade) {
     setClosingId(trade.id!);
-    const live = prices[trade.symbol];
-    setExitDraft(live != null ? live.toString() : "");
+    setExitDraft("");
   }
 
   async function confirmClose() {
@@ -102,7 +57,7 @@ export default function OpenPositions({ trades }: OpenPositionsProps) {
       setClosingId(null);
       setExitDraft("");
       toast.success("Position closed", {
-        description: `Exit @ ${exitPrice.toFixed(2)}`,
+        description: `Exit @ ${formatPrice(exitPrice)}`,
       });
       router.refresh();
     } finally {
@@ -112,24 +67,56 @@ export default function OpenPositions({ trades }: OpenPositionsProps) {
 
   const closingTrade = trades.find((t) => t.id === closingId) ?? null;
 
+  const closeTitle = `${closingTrade?.symbol ?? ""} · ${
+    closingTrade?.direction ?? ""
+  }`;
+
+  const closeForm = (
+    <div className="space-y-4 px-5 py-5">
+      <div className="flex items-center justify-between border border-hair px-3 py-3">
+        <span className="spec-label">Entry</span>
+        <span className="data text-sm">
+          ${closingTrade?.entry_price != null
+            ? formatPrice(closingTrade.entry_price)
+            : "—"}
+        </span>
+      </div>
+      <div>
+        <label htmlFor="exit" className="spec-label mb-2 block">
+          Exit Price
+        </label>
+        <input
+          id="exit"
+          type="number"
+          step="any"
+          inputMode="decimal"
+          value={exitDraft}
+          onChange={(e) => setExitDraft(e.target.value)}
+          placeholder="0.00"
+          autoFocus
+          className="field text-lg font-medium"
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="mb-12">
       <div className="mb-4 flex items-center justify-between">
         <span className="spec-label-strong">Open Positions</span>
-        <span className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-signal" />
-          <span className="spec-label">Live</span>
+        <span className="spec-label">
+          {trades.length} open
         </span>
       </div>
 
       <div className="divide-y divide-hair border border-hair bg-panel">
         {trades.map((trade) => {
-          const price = prices[trade.symbol];
-          const pnl = unrealizedPnl(trade);
-          const pnlFormatted =
-            pnl != null
-              ? `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toFixed(2)}`
-              : null;
+          const managedStop = trade.current_stop_price ?? null;
+          const stop = managedStop ?? trade.stop_loss_price;
+          const count = eventCounts[trade.id!] ?? 0;
+          const riskAmount = trade.risk_amount ?? null;
+          const riskPct =
+            trade.risk_percent != null ? `${trade.risk_percent}%` : null;
 
           return (
             <div key={trade.id} className="p-4">
@@ -145,104 +132,146 @@ export default function OpenPositions({ trades }: OpenPositionsProps) {
                   >
                     {trade.direction}
                   </span>
+                  <span className="stamp text-be">Open</span>
                 </div>
-                <span
-                  className={`data text-xl font-semibold ${pnlClass(pnl)}`}
-                >
-                  {pnlFormatted ?? "—"}
-                </span>
+                {count > 0 && (
+                  <span className="stamp shrink-0 text-dim">
+                    {count} update{count === 1 ? "" : "s"}
+                  </span>
+                )}
               </div>
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-dim">
                 <span>
-                  Entry <span className="text-ink">${trade.entry_price.toFixed(2)}</span>
-                </span>
-                <span>
-                  Live{" "}
+                  Entry{" "}
                   <span className="text-ink">
-                    {price != null ? `$${price.toFixed(2)}` : "—"}
+                    ${formatPrice(trade.entry_price)}
                   </span>
-                  {sources[trade.symbol] && (
-                    <span className="ml-1 text-dim/70">({sources[trade.symbol]})</span>
-                  )}
                 </span>
                 <span>
                   Size <span className="text-ink">{trade.lot_size ?? "—"}</span>
                 </span>
+                {(riskAmount != null || riskPct) && (
+                  <span>
+                    Risk{" "}
+                    <span className="text-ink">
+                      {riskAmount != null ? `$${riskAmount.toFixed(2)}` : riskPct}
+                    </span>
+                    {riskAmount != null && riskPct && (
+                      <span className="ml-1 text-dim/70">({riskPct})</span>
+                    )}
+                  </span>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => startClose(trade)}
-                className="btn mt-3 min-h-10 w-full sm:w-auto sm:px-5"
-              >
-                Close at Market
-              </button>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-dim">
+                <span>
+                  Stop{" "}
+                  <span className="text-ink">
+                    {stop != null ? `$${formatPrice(stop)}` : "—"}
+                  </span>
+                  {managedStop != null && (
+                    <span className="ml-1 text-dim/70">(live)</span>
+                  )}
+                </span>
+                <span>
+                  Time in trade{" "}
+                  <span className="text-ink">
+                    <TimeInTrade since={trade.entry_time} />
+                  </span>
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <ManagePosition trade={trade} />
+                <button
+                  type="button"
+                  onClick={() => startClose(trade)}
+                  className="btn min-h-10 w-full sm:w-auto sm:px-5"
+                >
+                  Close Position
+                </button>
+              </div>
             </div>
           );
         })}
       </div>
 
-      <Drawer
-        open={closingId != null}
-        onOpenChange={(open) => {
-          if (!open) setClosingId(null);
-        }}
-        showSwipeHandle
-      >
-        <DrawerContent className="border-t border-hair bg-panel text-ink">
-          <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
-            <span className="spec-label-strong">Close Position</span>
-            <DrawerTitle className="display-md mt-1 text-lg text-ink">
-              {closingTrade?.symbol} · {closingTrade?.direction}
-            </DrawerTitle>
-          </DrawerHeader>
-
-          <div className="space-y-4 px-5 py-5">
-            <div className="flex items-center justify-between border border-hair px-3 py-3">
-              <span className="spec-label">Entry</span>
-              <span className="data text-sm">
-                ${closingTrade?.entry_price.toFixed(2)}
-              </span>
+      {isMobile ? (
+        <Drawer
+          open={closingId != null}
+          onOpenChange={(open) => {
+            if (!open) setClosingId(null);
+          }}
+          showSwipeHandle
+        >
+          <DrawerContent className="border-t border-hair bg-panel text-ink">
+            <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
+              <span className="spec-label-strong">Close Position</span>
+              <DrawerTitle className="display-md mt-1 text-lg text-ink">
+                {closeTitle}
+              </DrawerTitle>
+            </DrawerHeader>
+            {closeForm}
+            <DrawerFooter className="flex-row gap-2.5 border-t border-hair px-5 py-4">
+              <button
+                type="button"
+                onClick={confirmClose}
+                disabled={busy || !exitDraft}
+                className="btn btn-primary min-h-12 flex-1 disabled:opacity-40"
+              >
+                {busy ? "Closing…" : "Confirm"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setClosingId(null)}
+                disabled={busy}
+                className="btn min-h-12 flex-1 disabled:opacity-40"
+              >
+                Cancel
+              </button>
+            </DrawerFooter>
+          </DrawerContent>
+        </Drawer>
+      ) : (
+        <Dialog
+          open={closingId != null}
+          onOpenChange={(open) => {
+            if (!open) setClosingId(null);
+          }}
+        >
+          <DialogContent className="max-w-md gap-0 border border-hair bg-panel p-0 sm:max-w-md">
+            <DialogHeader className="border-b border-hair px-5 py-4 text-left">
+              <span className="spec-label-strong">Close Position</span>
+              <DialogTitle className="display-md mt-1 text-lg text-ink">
+                {closeTitle}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                Enter the exit price to close this position
+              </DialogDescription>
+            </DialogHeader>
+            {closeForm}
+            <div className="flex justify-end gap-2.5 border-t border-hair px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setClosingId(null)}
+                disabled={busy}
+                className="btn min-h-11 disabled:opacity-40 sm:px-6"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClose}
+                disabled={busy || !exitDraft}
+                className="btn btn-primary min-h-11 disabled:opacity-40 sm:px-6"
+              >
+                {busy ? "Closing…" : "Confirm"}
+              </button>
             </div>
-            <div>
-              <label htmlFor="exit" className="spec-label mb-2 block">
-                Exit Price
-              </label>
-              <input
-                id="exit"
-                type="number"
-                step="any"
-                inputMode="decimal"
-                value={exitDraft}
-                onChange={(e) => setExitDraft(e.target.value)}
-                placeholder="0.00"
-                autoFocus
-                className="field text-lg font-medium"
-              />
-            </div>
-          </div>
-
-          <DrawerFooter className="flex-row gap-2.5 border-t border-hair px-5 py-4">
-            <button
-              type="button"
-              onClick={confirmClose}
-              disabled={busy || !exitDraft}
-              className="btn btn-primary min-h-12 flex-1 disabled:opacity-40"
-            >
-              {busy ? "Closing…" : "Confirm"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setClosingId(null)}
-              disabled={busy}
-              className="btn min-h-12 flex-1 disabled:opacity-40"
-            >
-              Cancel
-            </button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

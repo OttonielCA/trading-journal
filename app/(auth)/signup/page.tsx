@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { signUp } from "@/app/login/actions";
+import { signUp } from "@/app/(auth)/login/actions";
 import SubmitButton from "@/components/SubmitButton";
 import PageTransition from "@/components/PageTransition";
 

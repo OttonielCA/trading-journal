@@ -3,12 +3,6 @@ import { cookies } from "next/headers";
 import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { THEME_COOKIE } from "@/lib/theme";
-import BottomNav from "@/components/BottomNav";
-import AppToaster from "@/components/Toaster";
-import PwaInstallPrompt from "@/components/PwaInstallPrompt";
-import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
-import SessionKeeper from "@/components/SessionKeeper";
-import PageHeader from "@/components/PageHeader";
 
 const geistMono = Geist_Mono({
   subsets: ["latin"],
@@ -53,15 +47,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
-      <body className="grain flex min-h-dvh flex-col">
-        <PageHeader />
-        <main className="flex-1">{children}</main>
-        <PwaInstallPrompt />
-        <BottomNav />
-        <AppToaster />
-        <ServiceWorkerRegister />
-        <SessionKeeper />
-      </body>
+      <body className="grain">{children}</body>
     </html>
   );
 }

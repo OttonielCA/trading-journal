@@ -331,7 +331,7 @@ export default function TradeForm({
             name="stop_loss_price"
             form={formId}
             inputMode="decimal"
-            step="0.01"
+            step="0.0001"
             value={stopLossPrice}
             onChange={(e) => setStopLossPrice(e.target.value)}
             placeholder="—"
@@ -351,7 +351,7 @@ export default function TradeForm({
             name="take_profit_price"
             form={formId}
             inputMode="decimal"
-            step="0.01"
+            step="0.0001"
             value={takeProfitPrice}
             onChange={(e) => setTakeProfitPrice(e.target.value)}
             placeholder="—"
@@ -639,7 +639,7 @@ export default function TradeForm({
               name="entry_price"
               required
               inputMode="decimal"
-              step="0.01"
+              step="0.0001"
               placeholder="2650.00"
               className="field"
             />
@@ -657,7 +657,7 @@ export default function TradeForm({
               id={`${uid}-exit_price`}
               name="exit_price"
               inputMode="decimal"
-              step="0.01"
+              step="0.0001"
               placeholder="—"
               className="field"
             />

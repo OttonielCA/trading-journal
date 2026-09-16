@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { Trade } from "@/lib/db";
 import { getTradeOutcome } from "@/lib/trade-status";
 import { formatTradeDateTime } from "@/lib/dates";
+import { formatPrice } from "@/components/analytics/format";
 
 function outcomeText(outcome: string): string {
   return outcome === "win"
@@ -85,8 +86,8 @@ export default function TradeTicket({
       </div>
 
       <div className="data mt-2 text-xs text-dim">
-        Entry ${trade.entry_price.toFixed(2)}
-        {trade.exit_price && ` · Exit $${trade.exit_price.toFixed(2)}`}
+        Entry ${formatPrice(trade.entry_price)}
+        {trade.exit_price && ` · Exit $${formatPrice(trade.exit_price)}`}
         {trade.lot_size && ` · ${trade.lot_size} lot`}
       </div>
 

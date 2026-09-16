@@ -3,6 +3,10 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
+import { emailExists } from "@/lib/db";
+
+const EMAIL_TAKEN =
+  "An account with this email already exists. Sign in instead.";
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -40,9 +44,20 @@ export async function signUp(formData: FormData) {
     redirect("/signup?error=Passwords+do+not+match");
   }
 
+  // Reject a duplicate before creating anything. If the lookup itself fails
+  // (e.g. a permissions or connectivity issue), fall through to the signUp
+  // result below rather than blocking a legitimate registration.
+  try {
+    if (await emailExists(email)) {
+      redirect(`/signup?error=${encodeURIComponent(EMAIL_TAKEN)}`);
+    }
+  } catch {
+    // Handled by the duplicate detection below.
+  }
+
   const origin = await getOrigin();
   const supabase = createSupabaseServerClient();
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -52,6 +67,14 @@ export async function signUp(formData: FormData) {
 
   if (error) {
     redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+  }
+
+  // With email confirmation enabled, Supabase deliberately obfuscates a
+  // duplicate signup: instead of an error it returns the existing user with an
+  // empty `identities` array. Treat that as "already registered" too, so a race
+  // (or a missed pre-check) can't slip through.
+  if (data.user?.identities?.length === 0) {
+    redirect(`/signup?error=${encodeURIComponent(EMAIL_TAKEN)}`);
   }
 
   redirect(
