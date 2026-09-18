@@ -4,10 +4,12 @@ import StatsReel, { type StatMetric } from "@/components/StatsReel";
 interface Stats {
   total_trades: number;
   winning_trades: number;
+  losing_trades: number;
+  break_even_trades: number;
   total_wins: number;
   total_losses: number;
-  break_even_trades: number;
-  losing_trades: number;
+  avg_win: number;
+  avg_loss: number;
   total_pnl: number;
 }
 
@@ -59,10 +61,8 @@ export default function StatsBar({
       : 0;
   const winRateLabel = winRate.toFixed(1);
 
-  const avgWinValue =
-    stats.winning_trades > 0 ? totalWins / stats.winning_trades : 0;
-  const avgLossValue =
-    stats.losing_trades > 0 ? Math.abs(totalLosses / stats.losing_trades) : 0;
+  const avgWinValue = stats.avg_win ?? 0;
+  const avgLossValue = Math.abs(stats.avg_loss ?? 0);
   const avgWin = avgWinValue.toFixed(2);
   const avgLossAbs = avgLossValue.toFixed(2);
 

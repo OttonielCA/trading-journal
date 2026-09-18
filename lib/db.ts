@@ -495,14 +495,21 @@ export async function getPipelineTrades(
 }
 
 export async function getStatsSince(userId: string, cutoff: number) {
+  // Outcome counts (win/loss/break-even) mirror getTradeOutcome exactly so
+  // they match the analytics dashboard: R >= 0.5 wins, 0 <= R < 0.5 is
+  // break-even, R < 0 loses, with a P&L-sign fallback when R is absent. Each
+  // closed row lands in exactly one bucket, so W + L + BE == total_trades.
+  // Money aggregates stay P&L-sign based (as in computeKpis).
   const [stats] = await db()`
     SELECT
       COUNT(*)::int AS total_trades,
-      COALESCE(SUM(CASE WHEN r_multiple >= 0.5 OR (r_multiple IS NULL AND pnl > 0) THEN 1 ELSE 0 END), 0)::int AS winning_trades,
-      COALESCE(SUM(CASE WHEN r_multiple >= 0.5 OR (r_multiple IS NULL AND pnl > 0) THEN pnl ELSE 0 END), 0)::float8 AS total_wins,
+      COALESCE(SUM(CASE WHEN (r_multiple >= 0.5) OR (r_multiple IS NULL AND pnl > 0) THEN 1 ELSE 0 END), 0)::int AS winning_trades,
+      COALESCE(SUM(CASE WHEN (r_multiple < 0) OR (r_multiple IS NULL AND pnl < 0) THEN 1 ELSE 0 END), 0)::int AS losing_trades,
+      COALESCE(SUM(CASE WHEN (r_multiple >= 0 AND r_multiple < 0.5) OR (r_multiple IS NULL AND pnl = 0) THEN 1 ELSE 0 END), 0)::int AS break_even_trades,
+      COALESCE(SUM(CASE WHEN pnl > 0 THEN pnl ELSE 0 END), 0)::float8 AS total_wins,
       COALESCE(SUM(CASE WHEN pnl < 0 THEN pnl ELSE 0 END), 0)::float8 AS total_losses,
-      COALESCE(SUM(CASE WHEN pnl < 0 AND r_multiple >= 0 AND r_multiple < 0.5 OR (r_multiple IS NULL AND pnl = 0) THEN 1 ELSE 0 END), 0)::int AS break_even_trades,
-      COALESCE(SUM(CASE WHEN pnl < 0 THEN 1 ELSE 0 END), 0)::int AS losing_trades,
+      COALESCE(AVG(CASE WHEN pnl > 0 THEN pnl END), 0)::float8 AS avg_win,
+      COALESCE(AVG(CASE WHEN pnl < 0 THEN pnl END), 0)::float8 AS avg_loss,
       COALESCE(SUM(pnl), 0)::float8 AS total_pnl
     FROM trades
     WHERE user_id = ${userId} AND entry_time >= ${cutoff} AND pnl IS NOT NULL
@@ -511,10 +518,12 @@ export async function getStatsSince(userId: string, cutoff: number) {
   return stats as unknown as {
     total_trades: number;
     winning_trades: number;
+    losing_trades: number;
+    break_even_trades: number;
     total_wins: number;
     total_losses: number;
-    break_even_trades: number;
-    losing_trades: number;
+    avg_win: number;
+    avg_loss: number;
     total_pnl: number;
   };
 }

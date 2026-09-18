@@ -82,16 +82,13 @@ export function computeMetrics(
     risk_amount = Math.abs(sl_distance * t.lot_size * size);
   }
 
-  // R is expressed in a fixed 1%-of-account risk unit rather than always
-  // normalising the trade's own stop to -1R. A trade that risks `risk_percent`
-  // percent and loses its full stop therefore reads -risk_percent R (e.g. a
-  // 0.5%-risk stop-out is -0.50R). Defaults to 1 (classic R) when risk percent
-  // is absent.
-  const r_unit =
-    t.risk_percent != null && t.risk_percent > 0 ? t.risk_percent : 1;
+  // Classic R: profit divided by the money actually risked (stop distance ×
+  // lot size). A trade that loses its full stop is always -1R regardless of
+  // the declared risk percent, so a $1000 stop risk losing $400 reads -0.40R.
+  // `risk_percent` is display-only context and does not scale R.
   const r_multiple =
     pnl != null && risk_amount != null && risk_amount > 0
-      ? (pnl / risk_amount) * r_unit
+      ? pnl / risk_amount
       : null;
 
   return { pnl, pips, risk_reward_ratio, risk_amount, r_multiple };
