@@ -339,7 +339,7 @@ export default function TradeForm({
             name="stop_loss_price"
             form={formId}
             inputMode="decimal"
-            step="0.0001"
+            step="0.00001"
             value={stopLossPrice}
             onChange={(e) => setStopLossPrice(e.target.value)}
             placeholder="—"
@@ -359,7 +359,7 @@ export default function TradeForm({
             name="take_profit_price"
             form={formId}
             inputMode="decimal"
-            step="0.0001"
+            step="0.00001"
             value={takeProfitPrice}
             onChange={(e) => setTakeProfitPrice(e.target.value)}
             placeholder="—"
@@ -504,7 +504,7 @@ export default function TradeForm({
 
       <div>
         <label htmlFor={`${uid}-chart_url`} className="spec-label mb-2 block">
-          TradingView Chart <span className="text-dim">/ opt</span>
+          TradingView Chart Image <span className="text-dim">/ opt</span>
         </label>
         <input
           type="url"
@@ -514,9 +514,14 @@ export default function TradeForm({
           inputMode="url"
           value={chartUrl}
           onChange={(e) => setChartUrl(e.target.value)}
-          placeholder="https://tradingview.com/..."
+          placeholder="https://www.tradingview.com/x/..."
           className="field sm:text-sm"
         />
+        <p className="mt-2 text-xs leading-relaxed text-dim">
+          Paste the chart <span className="text-ink">image link</span>, not the
+          live chart link. In TradingView, use “Share” → “Snapshot” (looks like
+          tradingview.com/x/…) so the chart renders as a picture.
+        </p>
       </div>
 
       <div>
@@ -670,7 +675,7 @@ export default function TradeForm({
               name="entry_price"
               required
               inputMode="decimal"
-              step="0.0001"
+              step="0.00001"
               placeholder="2650.00"
               className="field"
             />
@@ -689,7 +694,7 @@ export default function TradeForm({
                 id={`${uid}-exit_price`}
                 name="exit_price"
                 inputMode="decimal"
-                step="0.0001"
+                step="0.00001"
                 placeholder="—"
                 className="field"
               />

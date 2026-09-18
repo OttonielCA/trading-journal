@@ -202,7 +202,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               id="entry_price"
               name="entry_price"
               required
-              step="0.0001"
+              step="0.00001"
               defaultValue={trade.entry_price}
               className="field"
             />
@@ -214,7 +214,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
                 type="number"
                 id="exit_price"
                 name="exit_price"
-                step="0.0001"
+                step="0.00001"
                 defaultValue={trade.exit_price ?? ""}
                 className="field"
               />
@@ -258,7 +258,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               type="number"
               id="stop_loss_price"
               name="stop_loss_price"
-              step="0.0001"
+              step="0.00001"
               defaultValue={trade.stop_loss_price ?? ""}
               className="field"
             />
@@ -269,7 +269,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               type="number"
               id="take_profit_price"
               name="take_profit_price"
-              step="0.0001"
+              step="0.00001"
               defaultValue={trade.take_profit_price ?? ""}
               className="field"
             />
@@ -353,15 +353,20 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
           </Field>
         </div>
 
-        <Field label="TradingView Chart" htmlFor="chart_url" optional>
+        <Field label="TradingView Chart Image" htmlFor="chart_url" optional>
           <input
             type="url"
             id="chart_url"
             name="chart_url"
             defaultValue={trade.chart_url ?? ""}
-            placeholder="https://tradingview.com/..."
+            placeholder="https://www.tradingview.com/x/..."
             className="field sm:text-sm"
           />
+          <p className="mt-2 text-xs leading-relaxed text-dim">
+            Paste the chart <span className="text-ink">image link</span>, not
+            the live chart link. In TradingView, use “Share” → “Snapshot”
+            (looks like tradingview.com/x/…) so the chart renders as a picture.
+          </p>
         </Field>
 
         <Field label="Tags" htmlFor="tags">
