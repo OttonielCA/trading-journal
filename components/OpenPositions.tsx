@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Trade } from "@/lib/db";
 import { closeTrade } from "@/app/actions";
 import { formatPrice } from "@/components/analytics/format";
+import { fromLocalDatetimeInput, toLocalDatetimeInput } from "@/lib/dates";
 import { toast } from "sonner";
 import ManagePosition from "@/components/ManagePosition";
 import TimeInTrade from "@/components/TimeInTrade";
@@ -38,6 +39,7 @@ export default function OpenPositions({
   const isMobile = useIsMobile();
   const [closingId, setClosingId] = useState<number | null>(null);
   const [exitDraft, setExitDraft] = useState("");
+  const [whenDraft, setWhenDraft] = useState("");
   const [busy, setBusy] = useState(false);
 
   if (trades.length === 0) return null;
@@ -45,17 +47,28 @@ export default function OpenPositions({
   function startClose(trade: Trade) {
     setClosingId(trade.id!);
     setExitDraft("");
+    setWhenDraft(toLocalDatetimeInput(Math.floor(Date.now() / 1000)));
+  }
+
+  function cancelClose() {
+    setClosingId(null);
+    setExitDraft("");
+    setWhenDraft("");
   }
 
   async function confirmClose() {
     if (closingId == null) return;
     const exitPrice = parseFloat(exitDraft);
     if (!Number.isFinite(exitPrice) || exitPrice <= 0) return;
+    const exitTime = fromLocalDatetimeInput(whenDraft);
     setBusy(true);
     try {
-      await closeTrade(closingId, exitPrice);
-      setClosingId(null);
-      setExitDraft("");
+      const res = await closeTrade(closingId, exitPrice, exitTime);
+      if (!res.ok) {
+        toast.error(res.error ?? "Could not close position");
+        return;
+      }
+      cancelClose();
       toast.success("Position closed", {
         description: `Exit @ ${formatPrice(exitPrice)}`,
       });
@@ -95,6 +108,18 @@ export default function OpenPositions({
           placeholder="0.00"
           autoFocus
           className="field text-lg font-medium"
+        />
+      </div>
+      <div>
+        <label htmlFor="exit-time" className="spec-label mb-2 block">
+          Exit Date / Time
+        </label>
+        <input
+          id="exit-time"
+          type="datetime-local"
+          value={whenDraft}
+          onChange={(e) => setWhenDraft(e.target.value)}
+          className="field"
         />
       </div>
     </div>
@@ -201,7 +226,7 @@ export default function OpenPositions({
         <Drawer
           open={closingId != null}
           onOpenChange={(open) => {
-            if (!open) setClosingId(null);
+            if (!open) cancelClose();
           }}
           showSwipeHandle
         >
@@ -224,7 +249,7 @@ export default function OpenPositions({
               </button>
               <button
                 type="button"
-                onClick={() => setClosingId(null)}
+                onClick={() => cancelClose()}
                 disabled={busy}
                 className="btn min-h-12 flex-1 disabled:opacity-40"
               >
@@ -237,7 +262,7 @@ export default function OpenPositions({
         <Dialog
           open={closingId != null}
           onOpenChange={(open) => {
-            if (!open) setClosingId(null);
+            if (!open) cancelClose();
           }}
         >
           <DialogContent className="max-w-md gap-0 border border-hair bg-panel p-0 sm:max-w-md">
@@ -254,7 +279,7 @@ export default function OpenPositions({
             <div className="flex justify-end gap-2.5 border-t border-hair px-5 py-4">
               <button
                 type="button"
-                onClick={() => setClosingId(null)}
+                onClick={() => cancelClose()}
                 disabled={busy}
                 className="btn min-h-11 disabled:opacity-40 sm:px-6"
               >

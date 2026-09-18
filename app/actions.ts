@@ -195,13 +195,30 @@ export async function editTrade(id: number, formData: FormData) {
 /**
  * One-click close at market: fills exit price + time, computes P&L / pips /
  * R-multiple. Called from the Open Positions panel; exit price is pre-filled
- * from the live price API but user-confirmed.
+ * from the live price API but user-confirmed. `exitTime` (Unix seconds,
+ * browser-local) lets the user backdate the close to when it actually
+ * happened; it defaults to now and can't precede the entry.
  */
-export async function closeTrade(id: number, exitPrice: number) {
+export async function closeTrade(
+  id: number,
+  exitPrice: number,
+  exitTime?: number | null
+): Promise<{ ok: boolean; error?: string }> {
   const user = await requireUser();
   const trade = await getTradeById(user.id, id);
-  if (!trade || trade.status !== "entered" || trade.exit_price != null) return;
-  if (!Number.isFinite(exitPrice) || exitPrice <= 0) return;
+  if (!trade || trade.status !== "entered" || trade.exit_price != null) {
+    return { ok: false, error: "Trade can't be closed" };
+  }
+  if (!Number.isFinite(exitPrice) || exitPrice <= 0) {
+    return { ok: false, error: "Enter a valid exit price" };
+  }
+
+  const closedAt = isPositive(exitTime)
+    ? Math.floor(exitTime)
+    : Math.floor(Date.now() / 1000);
+  if (closedAt < trade.entry_time) {
+    return { ok: false, error: "Exit time can't be before entry" };
+  }
 
   const metrics = computeMetrics({
     symbol: trade.symbol,
@@ -215,7 +232,7 @@ export async function closeTrade(id: number, exitPrice: number) {
 
   await updateTrade(user.id, id, {
     exit_price: exitPrice,
-    exit_time: Math.floor(Date.now() / 1000),
+    exit_time: closedAt,
     pnl: metrics.pnl,
     pips: metrics.pips,
     r_multiple: metrics.r_multiple,
@@ -224,12 +241,14 @@ export async function closeTrade(id: number, exitPrice: number) {
     trade_id: id,
     kind: "closed",
     price: exitPrice,
+    created_at: closedAt,
   });
 
   revalidatePath("/");
   revalidatePath("/trades");
   revalidatePath("/analytics");
   revalidatePath(`/trades/${id}`);
+  return { ok: true };
 }
 
 /**
