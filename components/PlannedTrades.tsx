@@ -105,7 +105,7 @@ export default function PlannedTrades({ trades }: PlannedTradesProps) {
             <div key={trade.id} className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-baseline gap-2.5">
-                  <span className="font-heading text-lg font-bold tracking-tight">
+                  <span className="data text-lg font-semibold tracking-tight">
                     {trade.symbol}
                   </span>
                   <span
@@ -125,7 +125,7 @@ export default function PlannedTrades({ trades }: PlannedTradesProps) {
                 </span>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-dim">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-data text-[11px] text-dim">
                 <span>
                   Entry{" "}
                   <span className="text-ink">

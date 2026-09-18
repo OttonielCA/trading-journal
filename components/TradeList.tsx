@@ -62,7 +62,7 @@ export default function TradeList({
           {showViewAllButton && (
             <Link
               href="/trades"
-              className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink"
+              className="font-data text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink"
             >
               View all →
             </Link>
@@ -104,8 +104,8 @@ export default function TradeList({
                 onClick={() => router.push(`/trades/${trade.id}`)}
                 className="cursor-pointer border-b border-hair transition-colors hover:bg-ink/5"
               >
-                <td className="py-3.5 font-mono text-xs text-dim">{dateStr}</td>
-                <td className="py-3.5 font-heading font-bold tracking-tight">
+                <td className="py-3.5 font-data text-xs text-dim">{dateStr}</td>
+                <td className="py-3.5 data font-semibold tracking-tight">
                   <span className="flex items-center gap-2">
                     {trade.symbol}
                     {stage === "planned" && (
@@ -117,7 +117,7 @@ export default function TradeList({
                   </span>
                 </td>
                 <td
-                  className={`py-3.5 font-mono text-[11px] uppercase ${
+                  className={`py-3.5 font-data text-[11px] uppercase ${
                     trade.direction === "long" ? "text-gain" : "text-loss"
                   }`}
                 >
@@ -181,7 +181,7 @@ export default function TradeList({
                     href={`/trades/${trade.id}/edit`}
                     tabIndex={isOpen ? 0 : -1}
                     aria-label={`Edit trade ${trade.symbol}`}
-                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-hair bg-panel-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink active:bg-ink/10"
+                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-hair bg-panel-2 font-data text-[10px] uppercase tracking-[0.12em] text-ink active:bg-ink/10"
                   >
                     <Pencil className="h-4 w-4" strokeWidth={1.5} />
                     Edit
@@ -194,7 +194,7 @@ export default function TradeList({
                       setOpenId(null);
                       setDeleteTarget(trade);
                     }}
-                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-loss bg-signal/10 font-mono text-[10px] uppercase tracking-[0.12em] text-loss active:bg-signal/20"
+                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-loss bg-signal/10 font-data text-[10px] uppercase tracking-[0.12em] text-loss active:bg-signal/20"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                     Delete

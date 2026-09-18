@@ -13,7 +13,7 @@ const ProfileMenuPanel = dynamic(loadProfileMenuPanel, {
 });
 
 const DOCK_ITEM =
-  "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] text-dim transition-colors";
+  "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-data text-[10px] uppercase tracking-[0.12em] text-dim transition-colors";
 
 const HEADER_ITEM =
   "flex h-9 w-9 items-center justify-center border border-hair text-dim transition-colors hover:border-hair-strong hover:text-ink active:scale-[0.97]";

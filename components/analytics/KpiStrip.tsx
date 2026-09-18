@@ -24,7 +24,7 @@ function Metric({
       <div className={`data mt-2 text-xl font-semibold ${className}`}>
         {value}
       </div>
-      {sub && <div className="mt-1 font-mono text-[10px] text-dim">{sub}</div>}
+      {sub && <div className="mt-1 font-data text-[10px] text-dim">{sub}</div>}
     </div>
   );
 }

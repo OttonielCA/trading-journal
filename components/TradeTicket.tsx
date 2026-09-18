@@ -44,7 +44,7 @@ export default function TradeTicket({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="font-heading text-lg font-bold tracking-tight">
+          <span className="data text-lg font-semibold tracking-tight">
             {trade.symbol}
           </span>
           <span
@@ -67,12 +67,12 @@ export default function TradeTicket({
         >
           {pnlFormatted ?? "—"}
           {outcome === "break_even" && (
-            <span className="ml-1.5 font-mono text-[10px] font-normal">BE</span>
+            <span className="ml-1.5 font-data text-[10px] font-normal">BE</span>
           )}
         </span>
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+      <div className="mt-1.5 flex items-center justify-between font-data text-[10px] uppercase tracking-[0.12em] text-dim">
         <span>{dateStr}</span>
         {trade.r_multiple !== null && trade.r_multiple !== undefined && (
           <span
@@ -101,7 +101,7 @@ export default function TradeTicket({
           {contextChips.map((chip) => (
             <span
               key={chip}
-              className="border border-hair px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-dim"
+              className="border border-hair px-1.5 py-0.5 font-data text-[10px] uppercase tracking-[0.1em] text-dim"
             >
               {chip}
             </span>

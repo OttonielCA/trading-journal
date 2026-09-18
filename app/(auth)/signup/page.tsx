@@ -21,7 +21,7 @@ export default async function SignupPage({
         </p>
 
         {error && (
-          <div className="mt-6 border border-loss px-4 py-3 font-mono text-xs uppercase tracking-[0.1em] text-loss">
+          <div className="mt-6 border border-loss px-4 py-3 font-data text-xs uppercase tracking-[0.1em] text-loss">
             {error}
           </div>
         )}
@@ -76,7 +76,7 @@ export default async function SignupPage({
           </SubmitButton>
         </form>
 
-        <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+        <p className="mt-6 font-data text-[11px] uppercase tracking-[0.14em] text-dim">
           Already have an account?{" "}
           <Link href="/login" className="text-ink underline underline-offset-4">
             Sign in

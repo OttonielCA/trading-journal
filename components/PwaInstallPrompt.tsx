@@ -133,7 +133,7 @@ export default function PwaInstallPrompt() {
       >
         <Download className="h-4 w-4 shrink-0 text-ink" strokeWidth={1.5} />
         <span className="min-w-0 flex-1">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
+          <span className="block font-data text-[10px] uppercase tracking-[0.14em] text-dim">
             Best as an app
           </span>
           <span className="mt-0.5 block truncate text-sm text-ink">

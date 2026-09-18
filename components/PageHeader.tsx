@@ -89,7 +89,7 @@ export default function PageHeader() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                  className={`font-data text-[10px] uppercase tracking-[0.14em] transition-colors ${
                     isActive(link.href)
                       ? "text-ink"
                       : "text-dim hover:text-ink"

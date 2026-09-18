@@ -91,12 +91,14 @@ html[data-standalone] {
 }
 
 @theme inline {
-  --font-sans: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system,
-    BlinkMacSystemFont, sans-serif;
-  --font-heading: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system,
-    BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo,
-    monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-data: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Spec Sheet semantic colors */
   --color-page: var(--page);
@@ -207,7 +209,7 @@ html[data-standalone] {
 @layer components {
   /* ── Typography ─────────────────────────────────────────── */
   .display-xl {
-    font-family: var(--font-heading);
+    font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 0.9;
@@ -215,7 +217,7 @@ html[data-standalone] {
   }
 
   .display-lg {
-    font-family: var(--font-heading);
+    font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.028em;
     line-height: 0.94;
@@ -234,15 +236,15 @@ html[data-standalone] {
      in running text instead, use "Chrt" at the start of a sentence and
      "chrt" elsewhere. */
   .wordmark {
-    font-family: var(--font-heading);
+    font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.03em;
     line-height: 0.9;
     text-transform: lowercase;
   }
 
   .spec-label {
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 0.625rem;
     line-height: 1;
     letter-spacing: 0.16em;
@@ -251,7 +253,7 @@ html[data-standalone] {
   }
 
   .spec-label-strong {
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 0.625rem;
     line-height: 1;
     letter-spacing: 0.16em;
@@ -260,7 +262,7 @@ html[data-standalone] {
   }
 
   .data {
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
   }
@@ -315,7 +317,7 @@ html[data-standalone] {
     border: 1px solid var(--hair);
     background: transparent;
     color: var(--ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 0.6875rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -380,7 +382,7 @@ html[data-standalone] {
     border: 1px solid var(--hair);
     background: var(--page);
     color: var(--ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 1rem;
     font-variant-numeric: tabular-nums;
     outline: none;
@@ -414,7 +416,7 @@ html[data-standalone] {
     max-width: 100%;
     padding-left: 0;
     padding-right: 0;
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 1rem;
     color: var(--ink);
   }
@@ -495,7 +497,7 @@ html[data-standalone] {
     gap: 0.35rem;
     padding: 0.2rem 0.4rem;
     border: 1px solid currentColor;
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 0.5625rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -516,7 +518,7 @@ html[data-standalone] {
     padding: 0 0.625rem;
     border: 1px solid var(--hair);
     color: var(--dim);
-    font-family: var(--font-mono);
+    font-family: var(--font-data);
     font-size: 0.625rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;

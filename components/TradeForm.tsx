@@ -639,7 +639,7 @@ export default function TradeForm({
                 type="button"
                 onClick={() => setDirection("long")}
                 data-active={direction === "long"}
-                className="min-h-11 font-mono text-xs uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
+                className="min-h-11 font-data text-xs uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
               >
                 Long
               </button>
@@ -647,7 +647,7 @@ export default function TradeForm({
                 type="button"
                 onClick={() => setDirection("short")}
                 data-active={direction === "short"}
-                className="min-h-11 border-l border-hair font-mono text-xs uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
+                className="min-h-11 border-l border-hair font-data text-xs uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
               >
                 Short
               </button>

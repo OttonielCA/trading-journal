@@ -116,7 +116,7 @@ export default function RDistribution({ buckets }: { buckets: RBucket[] }) {
                     style={{ height: `${heightPct}%` }}
                   />
                 </TooltipTrigger>
-                <TooltipContent side="top" className="font-mono text-[10px]">
+                <TooltipContent side="top" className="font-data text-[10px]">
                   <div className="space-y-0.5">
                     <div className="font-semibold">{b.label}</div>
                     <div>
@@ -137,7 +137,7 @@ export default function RDistribution({ buckets }: { buckets: RBucket[] }) {
         <div className="mt-3 flex gap-0.5">
           {buckets.map((b, i) => (
             <div key={i} className="flex-1 text-center">
-              <span className="inline-block font-mono text-[8px] text-dim">
+              <span className="inline-block font-data text-[8px] text-dim">
                 {fmt(b.min)}
               </span>
             </div>

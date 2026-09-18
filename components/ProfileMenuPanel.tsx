@@ -57,7 +57,7 @@ export default function ProfileMenuPanel({
       <div className="flex items-center gap-3 px-5 py-5">
         <span
           aria-hidden
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-sm uppercase text-page"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink font-data text-sm uppercase text-page"
         >
           {email ? email.charAt(0) : "·"}
         </span>

@@ -23,7 +23,7 @@ function StateStrip({ trade }: { trade: Trade }) {
   const stop = trade.current_stop_price ?? trade.stop_loss_price ?? null;
   const size = trade.current_lot_size ?? trade.lot_size ?? null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair px-5 py-3 font-mono text-[11px] text-dim">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair px-5 py-3 font-data text-[11px] text-dim">
       <span>
         Entry{" "}
         <span className="text-ink">${formatPrice(trade.entry_price)}</span>

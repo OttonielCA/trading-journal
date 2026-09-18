@@ -105,7 +105,7 @@ Most tools record outcomes; chrt records decisions.
   the benefit.
 - Never use exclamation marks, growth-hack filler, or false urgency.
 - Numbers carry a sign and currency (`+$1,240.50`, `-0.50R`); absent values render `—`.
-- Micro-labels are uppercase and monospaced by design — the marketing site should echo the product's
+- Micro-labels are uppercase and tracked by design — the marketing site should echo the product's
   instrument-panel feel (see `DESIGN_SYSTEM.md`).
 
 ---
@@ -355,9 +355,9 @@ Carry this honesty into "what chrt isn't" copy and the FAQ:
 
 - **Outcome:** derived, never stored. `open` when there is no P&L; otherwise `win` if R ≥ 0.5,
   `break_even` if 0 ≤ R < 0.5, `loss` if R < 0.
-- **R-multiple:** `(P&L ÷ risk amount) × risk unit`, where the risk unit is the trade's `risk %`
-  (defaults to 1). A 0.5%-risk trade that loses its full stop reads `-0.50R`. R is blank unless a
-  stop-loss and lot size were recorded.
+- **R-multiple:** classic R, `P&L ÷ risk amount`. Losing the full stop is always `-1R`
+  regardless of the declared `risk %` (a $1000 stop risk losing $400 reads `-0.40R`). R is blank
+  unless a stop-loss and lot size were recorded.
 - **Pips:** raw price distance in the trade's direction.
 - **Profit factor:** gross profit ÷ gross loss (blank when there are no losses).
 - **Expectancy:** net P&L ÷ number of closed trades.
@@ -544,7 +544,7 @@ Is there a mobile app? Can I export my data? (Answer honestly per §2.5 and §4.
 ### 5.15 Visual direction
 
 The landing page must reuse `DESIGN_SYSTEM.md` — greyscale tokens, hairlines over shadows, zero
-radius, mono micro-labels, one signal red, dark/paper modes. The marketing site should look like a
+radius, uppercase micro-labels, one signal red, dark/paper modes. The marketing site should look like a
 natural extension of the product, not a separate brand.
 
 ---
@@ -623,8 +623,8 @@ on both tables, blocking the public Data API.
 - **Outcome** — `win | break_even | loss | open`; `open` when `pnl` is null; closed uses R ≥ 0.5 →
   win, `0 ≤ R < 0.5` → break-even, `R < 0` → loss (P&L sign fallback when R is absent). Threshold
   constant `WIN_THRESHOLD_R = 0.5`.
-- **R-multiple** — `(pnl ÷ risk_amount) × r_unit`, `r_unit = risk_percent` when present else 1.
-  Null unless a stop and lot size exist.
+- **R-multiple** — classic R, `pnl ÷ risk_amount`. Null unless a stop and lot size exist.
+  `risk_percent` is display-only and does not scale R.
 - **Contract size** — hard-coded table plus heuristics (see §3.7).
 - **Auto session** — derived from the UTC hour as `Asia` / `London` / `New York` / `Sydney` when
   blank. *Known mismatch:* these labels overlap only partly with the form's presets
@@ -656,7 +656,7 @@ auth pages never download the app shell.
 | Supabase Auth (`@supabase/ssr`) | Sign-in, signup, email confirmation, session cookie refresh, auth gate | `lib/supabase/*`, `app/(auth)/login/actions.ts`, `app/auth/callback/route.ts`, `proxy.ts` |
 | Supabase Postgres (`postgres`) | All persistence | `lib/db.ts`, `scripts/supabase-schema.sql` |
 | TradingView | Auto chart links, snapshot images, embeds | `lib/calc.ts`, `lib/tradingview.ts`, `components/ChartPreview.tsx` |
-| Google Fonts (`next/font`) | Geist Mono | `app/layout.tsx` |
+| Google Fonts (`next/font`) | Inter (display, UI, body, labels and data) | `app/layout.tsx` |
 
 Env vars: `POSTGRES_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 No Stripe, Resend, OpenAI, S3, Sentry, PostHog, Binance, or Yahoo integrations exist.
@@ -704,9 +704,10 @@ No Stripe, Resend, OpenAI, S3, Sentry, PostHog, Binance, or Yahoo integrations e
 - **Management event** — a timestamped row in a trade's event log (note, stop/target move, partial,
   emotion). Recording one updates display mirrors only, never entry values.
 - **Outcome** — `win | break_even | loss | open`; win at R ≥ 0.5.
-- **R-multiple** — profit ÷ money risked, scaled by `risk_percent` (default 1); blank without a stop
+- **R-multiple** — profit ÷ money risked (classic R; full stop = -1R); blank without a stop
   and lot size.
-- **Risk unit / risk %** — the % of account risked, used as the R denominator scale.
+- **Risk %** — the % of account the trader intended to risk; stored and displayed but does not
+  scale R-multiple.
 - **P&L** — realized profit/loss in the journal's single currency.
 - **Pips** — signed raw price distance moved.
 - **Lot / contract size** — position size in standard lots and the units-per-lot multiplier.

@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { THEME_COOKIE } from "@/lib/theme";
 
-const geistMono = Geist_Mono({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       data-theme={isLight ? "paper" : undefined}
       style={{ colorScheme: isLight ? "light" : "dark" }}
-      className={`${isLight ? "" : "dark"} ${geistMono.variable}`}
+      className={`${isLight ? "" : "dark"} ${inter.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />

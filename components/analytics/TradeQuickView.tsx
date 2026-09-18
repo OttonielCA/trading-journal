@@ -226,7 +226,7 @@ export default function TradeQuickView({
                 </span>
                 <DrawerTitle className="display-md mt-1.5 text-lg text-ink">
                   {trade.symbol}
-                  <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+                  <span className="ml-2 font-data text-[11px] uppercase tracking-[0.14em] text-dim">
                     {trade.direction}
                   </span>
                 </DrawerTitle>
@@ -257,7 +257,7 @@ export default function TradeQuickView({
             <DialogHeader className="border-b border-hair px-5 py-4 text-left">
               <DialogTitle className="display-md text-lg text-ink">
                 {trade.symbol}
-                <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+                <span className="ml-2 font-data text-[11px] uppercase tracking-[0.14em] text-dim">
                   {trade.direction}
                 </span>
                 <span className={`stamp ml-2 ${outcomeClass(outcome)}`}>

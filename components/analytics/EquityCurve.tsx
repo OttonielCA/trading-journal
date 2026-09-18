@@ -189,7 +189,7 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pl-14 font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pl-14 font-data text-[10px] uppercase tracking-[0.12em] text-dim">
         <span>
           {formatTradeDateTime(points[0].ts)} →{" "}
           {formatTradeDateTime(points[points.length - 1].ts)}

@@ -124,14 +124,14 @@ export default function AnalyticsDashboard({
                 <TabsTrigger
                   key={r}
                   value={r}
-                  className="font-mono text-[11px] uppercase tracking-[0.14em]"
+                  className="font-data text-[11px] uppercase tracking-[0.14em]"
                 >
                   {r}
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.12em] text-dim sm:inline">
+          <span className="hidden font-data text-[10px] uppercase tracking-[0.12em] text-dim sm:inline">
             {timeZone}
           </span>
         </div>

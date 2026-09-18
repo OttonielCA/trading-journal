@@ -91,7 +91,7 @@ export default function LocalClock() {
             {TIME_FMT.format(date).toUpperCase()}
           </span>
         </TooltipTrigger>
-        <TooltipContent className="font-mono text-[10px] uppercase tracking-[0.12em]">
+        <TooltipContent className="font-data text-[10px] uppercase tracking-[0.12em]">
           Local time · {timeZone}
         </TooltipContent>
       </Tooltip>

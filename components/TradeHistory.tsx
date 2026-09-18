@@ -116,7 +116,7 @@ export default function TradeHistory({
                 onClick={() => void changePageSize(size)}
                 data-active={pageSize === size}
                 disabled={loading}
-                className="min-h-8 border-l border-hair px-3 font-mono text-[10px] uppercase tracking-[0.12em] text-dim transition-colors first:border-l-0 data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page disabled:opacity-40"
+                className="min-h-8 border-l border-hair px-3 font-data text-[10px] uppercase tracking-[0.12em] text-dim transition-colors first:border-l-0 data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page disabled:opacity-40"
               >
                 {size === "all" ? "All" : size}
               </button>

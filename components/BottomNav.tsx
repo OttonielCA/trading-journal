@@ -16,7 +16,7 @@ const QuickLogDrawer = dynamic(loadQuickLogDrawer, {
 });
 
 const itemBase =
-  "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors";
+  "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-data text-[10px] uppercase tracking-[0.12em] transition-colors";
 
 export default function BottomNav() {
   const [quickLogOpen, setQuickLogOpen] = useState(false);

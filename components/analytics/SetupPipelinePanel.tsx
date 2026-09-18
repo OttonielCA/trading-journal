@@ -69,7 +69,7 @@ export default function SetupPipelinePanel({
                   key={r.setup}
                   className="border-b border-hair last:border-b-0"
                 >
-                  <td className="truncate py-3 pr-3 font-heading font-medium tracking-tight">
+                  <td className="truncate py-3 pr-3 data font-medium tracking-tight">
                     {r.setup}
                   </td>
                   <td className="data py-3 text-right text-dim">

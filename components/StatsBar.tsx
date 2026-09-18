@@ -119,7 +119,7 @@ export default function StatsBar({
                   {m.value}
                 </div>
                 {m.sub && (
-                  <div className="mt-auto pt-2 font-mono text-[10px] text-dim">
+                  <div className="mt-auto pt-2 font-data text-[10px] text-dim">
                     {m.sub}
                   </div>
                 )}
@@ -151,7 +151,7 @@ export default function StatsBar({
             <span className={`data text-base font-semibold ${pnlClass(todayPnl)}`}>
               {money(todayPnl)}
             </span>
-            <span className="font-mono text-[10px] text-dim">
+            <span className="font-data text-[10px] text-dim">
               {todayTrades} trade{todayTrades > 1 ? "s" : ""}
             </span>
           </span>
@@ -161,7 +161,7 @@ export default function StatsBar({
       <div className="flex items-baseline justify-between gap-3">
         <span className="spec-label">Total P&L</span>
         <span
-          className={`font-heading text-4xl font-extrabold tracking-tight tabular-nums ${pnlClass(
+          className={`data text-4xl font-semibold tracking-tight ${pnlClass(
             totalPnl
           )}`}
         >

@@ -11,7 +11,7 @@ interface ChartPreviewProps {
 }
 
 const LINK_CLASS =
-  "inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink";
+  "inline-flex items-center gap-1 font-data text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink";
 
 function useSpecTheme(): SpecTheme {
   const [theme, setTheme] = useState<SpecTheme>("dark");
@@ -73,7 +73,7 @@ export default function ChartPreview({ chartUrl, symbol }: ChartPreviewProps) {
             allowFullScreen
           />
         </div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+        <p className="font-data text-[10px] uppercase tracking-[0.12em] text-dim">
           Live chart for {symbol}. Saved drawings can&apos;t be embedded.
         </p>
         <a

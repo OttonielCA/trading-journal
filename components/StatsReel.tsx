@@ -30,7 +30,7 @@ function MetricCard({ metric }: { metric: StatMetric }) {
         {metric.value}
       </div>
       {metric.sub && (
-        <div className="mt-auto pt-2 font-mono text-[10px] text-dim">
+        <div className="mt-auto pt-2 font-data text-[10px] text-dim">
           {metric.sub}
         </div>
       )}
@@ -206,7 +206,7 @@ export default function StatsReel({ metrics }: { metrics: StatMetric[] }) {
       >
         <div className="mb-3 flex items-center justify-between">
           <span className="spec-label">Performance</span>
-          <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-dim transition-colors group-hover:text-ink">
+          <span className="flex items-center gap-1.5 font-data text-[10px] uppercase tracking-[0.12em] text-dim transition-colors group-hover:text-ink">
             {expanded ? (
               <>
                 Collapse <Minimize2 className="h-3 w-3" strokeWidth={1.75} />

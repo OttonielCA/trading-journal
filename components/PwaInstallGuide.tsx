@@ -23,7 +23,7 @@ function Step({
 }) {
   return (
     <li className="flex gap-3">
-      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border border-hair font-mono text-[10px] text-dim">
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border border-hair font-data text-[10px] text-dim">
         {index}
       </span>
       <span className="min-w-0 text-sm leading-relaxed text-ink">
@@ -73,7 +73,7 @@ export default function PwaInstallGuide({
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
           <div className="border border-hair-strong px-4 py-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink">
+            <p className="font-data text-[10px] uppercase tracking-[0.14em] text-ink">
               Warning
             </p>
             <p className="mt-1 text-sm text-dim">

@@ -119,7 +119,7 @@ export default async function TradeDetailPage({
         {/* Result banner */}
         <div className="reg-marks mb-6 border border-hair bg-panel">
           <div className="flex items-center justify-between border-b border-hair px-5 py-3">
-            <span className="font-heading text-2xl font-extrabold tracking-tight">
+            <span className="data text-2xl font-semibold tracking-tight">
               {trade.symbol}
             </span>
             <span
@@ -176,7 +176,7 @@ export default async function TradeDetailPage({
             <div className="p-4">
               <div className="spec-label">Side</div>
               <div
-                className={`mt-2 font-mono text-lg uppercase ${
+                className={`mt-2 font-data text-lg uppercase ${
                   trade.direction === "long" ? "text-gain" : "text-loss"
                 }`}
               >
@@ -357,7 +357,7 @@ export default async function TradeDetailPage({
                   {trade.tags.split(",").map((tag, i) => (
                     <span
                       key={i}
-                      className="border border-hair px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-dim"
+                      className="border border-hair px-2 py-1 font-data text-[10px] uppercase tracking-[0.1em] text-dim"
                     >
                       {tag.trim()}
                     </span>

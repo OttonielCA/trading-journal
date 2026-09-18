@@ -62,7 +62,7 @@ function Summary({
       <div className={`data mt-1 text-base font-semibold ${className}`}>
         {value}
       </div>
-      {sub && <div className="mt-0.5 font-mono text-[9px] text-dim">{sub}</div>}
+      {sub && <div className="mt-0.5 font-data text-[9px] text-dim">{sub}</div>}
     </div>
   );
 }
@@ -208,7 +208,7 @@ export default function DailyPnlCalendar({
     if (!cell) {
       return (
         <div key={date} className="relative h-14 border border-hair/40 bg-panel">
-          <span className="absolute left-1.5 top-1 font-mono text-[9px] text-dim">
+          <span className="absolute left-1.5 top-1 font-data text-[9px] text-dim">
             {d}
           </span>
         </div>
@@ -231,7 +231,7 @@ export default function DailyPnlCalendar({
             isSelected ? "border-ink" : "border-hair hover:border-hair-strong"
           }`}
         >
-          <span className="absolute left-1.5 top-1 font-mono text-[9px] text-dim">
+          <span className="absolute left-1.5 top-1 font-data text-[9px] text-dim">
             {d}
           </span>
           <span
@@ -248,7 +248,7 @@ export default function DailyPnlCalendar({
             />
           </span>
         </TooltipTrigger>
-        <TooltipContent side="top" className="font-mono text-[10px]">
+        <TooltipContent side="top" className="font-data text-[10px]">
           <div className="space-y-0.5">
             <div className="font-semibold">
               {formatDayWeekday(date)} · {formatDayLabel(date)}
@@ -382,7 +382,7 @@ export default function DailyPnlCalendar({
                 const inner = (
                   <>
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-heading font-medium tracking-tight">
+                      <span className="truncate data font-medium tracking-tight">
                         {t.symbol}
                       </span>
                       <span
@@ -402,7 +402,7 @@ export default function DailyPnlCalendar({
                       </span>
                       {clickable && (
                         <span
-                          className="font-mono text-[11px] text-dim"
+                          className="font-data text-[11px] text-dim"
                           aria-hidden
                         >
                           ↗
@@ -433,7 +433,7 @@ export default function DailyPnlCalendar({
                 );
               })}
             </div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+            <p className="font-data text-[10px] uppercase tracking-[0.12em] text-dim">
               Tap a trade for a quick view
             </p>
           </div>

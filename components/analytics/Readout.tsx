@@ -29,7 +29,7 @@ export default function Readout({
       <div className="mb-2 flex items-center justify-between gap-3">
         <span className="spec-label-strong">{label}</span>
         {hint && (
-          <span className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+          <span className="truncate font-data text-[10px] uppercase tracking-[0.12em] text-dim">
             {hint}
           </span>
         )}

@@ -13,5 +13,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - The name is **chrt** (lowercase; "chart" without the *a*). The logo/wordmark register is always lowercase — wordmark headings (`.wordmark`), app icons, and PWA/`<title>` names.
 - In running text, use `Chrt` at the start of a sentence and `chrt` otherwise.
 - Headers wrapped in the `[ ]` motif render lowercase, e.g. `[trades]`, `[analytics]`, `[chrt]`.
-- Type: Helvetica Neue system stack for sans/display (`--font-sans`/`--font-heading`); Geist Mono for labels/data (`--font-mono`).
+- Type: **Inter** for everything — display, headings, body, labels, data and instrument symbols. The semantic slots `--font-sans`, `--font-heading`, `--font-display` and `--font-data` all resolve to Inter; numbers use tabular figures (`.data`). Self-hosted via `next/font/google` in `app/layout.tsx`.
 - Colours come from the greyscale tokens in `app/globals.css` (`--page`, `--panel`, `--ink`, `--hair`, `--signal`); don't hardcode colours.
