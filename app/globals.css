@@ -99,6 +99,10 @@ html[data-standalone] {
     BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-data: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Brand/logo register only (the `chrt` wordmark). Instrument Serif is a
+     single-weight display face; the UI itself stays Inter. */
+  --font-brand: var(--font-instrument), "Instrument Serif", ui-serif, Georgia,
+    "Times New Roman", serif;
 
   /* Spec Sheet semantic colors */
   --color-page: var(--page);
@@ -232,14 +236,15 @@ html[data-standalone] {
     text-transform: uppercase;
   }
 
-  /* Brand wordmark — the logo register, always lowercase. When chrt appears
-     in running text instead, use "Chrt" at the start of a sentence and
+  /* Brand wordmark — the logo register, always lowercase. Instrument Serif
+     between hairline square brackets (see components/Wordmark.tsx). When chrt
+     appears in running text instead, use "Chrt" at the start of a sentence and
      "chrt" elsewhere. */
   .wordmark {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 0.9;
+    font-family: var(--font-brand);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.05;
     text-transform: lowercase;
   }
 
@@ -648,3 +653,125 @@ html[data-standalone] {
     animation-delay: 0s !important;
   }
 }
+
+/* ── Welcome greeting ────────────────────────────────────────
+   Post-onboarding greeting. Base declarations are the final, visible state so
+   the global reduced-motion reset lands on a readable screen. */
+.welcome-overlay {
+  transition: opacity 520ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.welcome-overlay[data-leaving="true"] {
+  opacity: 0;
+}
+
+.welcome-stage {
+  transition: transform 520ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+.welcome-overlay[data-leaving="true"] .welcome-stage {
+  transform: scale(1.04);
+}
+
+/* One-off scan sweep down the screen. */
+.welcome-scan {
+  animation: welcome-scan 1500ms cubic-bezier(0.4, 0, 0.2, 1) 100ms both;
+}
+
+@keyframes welcome-scan {
+  0% {
+    transform: translateY(-45vh);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(45vh);
+    opacity: 0;
+  }
+}
+
+/* Wordmark entrance: a short blur + scale settle. Deliberately no
+   letter-spacing animation — that reflows the text every frame. */
+.welcome-brand {
+  animation: welcome-brand 1000ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes welcome-brand {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.welcome-line {
+  transform-origin: center;
+  animation: welcome-line 900ms cubic-bezier(0.16, 1, 0.3, 1) 400ms both;
+}
+
+@keyframes welcome-line {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.welcome-rise {
+  animation: welcome-rise 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.welcome-rise[data-delay="1"] {
+  animation-delay: 600ms;
+}
+
+.welcome-rise[data-delay="2"] {
+  animation-delay: 820ms;
+}
+
+.welcome-rise[data-delay="3"] {
+  animation-delay: 1300ms;
+}
+
+@keyframes welcome-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.welcome-pulse {
+  animation: welcome-pulse 2400ms ease-in-out 1700ms infinite;
+}
+
+@keyframes welcome-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The app shell mounts when leaving the greeting; fade it in so it doesn't
+   pop. Runs only when the `(app)` layout mounts, not on in-app navigation. */
+.app-enter {
+  animation: page-fade-in 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+

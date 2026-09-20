@@ -19,7 +19,7 @@ interface DeleteTradeDrawerProps {
   tradeId: number;
   /** Human label for the trade, e.g. "#12" or "XAUUSD". */
   label: string;
-  /** Called after a successful delete; defaults to redirecting to /trades. */
+  /** Called after a successful delete; defaults to redirecting to /history. */
   onDeleted?: () => void;
 }
 
@@ -40,7 +40,7 @@ export default function DeleteTradeDrawer({
       onOpenChange(false);
       toast.success(`Trade ${label} deleted`);
       if (onDeleted) onDeleted();
-      else router.push("/trades");
+      else router.push("/history");
     } finally {
       setBusy(false);
     }

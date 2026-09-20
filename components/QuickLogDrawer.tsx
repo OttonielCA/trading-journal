@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Drawer,
   DrawerContent,
@@ -9,34 +8,22 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import TradeForm from "@/components/TradeForm";
-import { fetchRecentSymbols } from "@/app/actions";
 import { useDeferredOpen } from "@/hooks/use-deferred-open";
+import type { TradePrefill } from "@/lib/personalization";
 
 export default function QuickLogDrawer({
   open,
   onOpenChange,
+  prefill,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  prefill?: TradePrefill | null;
 }) {
-  const [symbols, setSymbols] = useState<string[]>([]);
   // Mount closed first so the lazy drawer's slide-in plays on the first tap.
   const drawerOpen = useDeferredOpen(open);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    fetchRecentSymbols()
-      .then((result) => {
-        if (!cancelled) setSymbols(result);
-      })
-      .catch(() => {
-        // Autocomplete is optional — the form still works without it.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  // Remount the form when the prefill changes so its initial state resets.
+  const formKey = prefill ? JSON.stringify(prefill) : "blank";
 
   return (
     <Drawer open={drawerOpen} onOpenChange={onOpenChange} showSwipeHandle>
@@ -53,9 +40,10 @@ export default function QuickLogDrawer({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
           <TradeForm
-            recentSymbols={symbols}
+            key={formKey}
             layout="all"
             formId="quick-log"
+            prefill={prefill}
             onSaved={() => onOpenChange(false)}
           />
         </div>

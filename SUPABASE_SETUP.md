@@ -62,6 +62,24 @@ and adds display-only mirror columns to `trades`. On an existing project:
    R-multiples do not change.
 
 
+## 3e. Add the daily recall journal (upgrading an existing project)
+
+The end-of-day recall is stored in a new `daily_recalls` table (one row per
+user, per local calendar day). On an existing project:
+
+1. **SQL Editor → New query** and run `scripts/migrations/0008_daily_recalls.sql`.
+2. The migration creates `daily_recalls` with RLS enabled and a
+   `UNIQUE (user_id, day)` constraint, so saving a day edits its note in place.
+
+## 3f. Add per-user symbol aliases (upgrading an existing project)
+
+Untracked tickers (e.g. `XAU` instead of `XAUUSD`) must be mapped to a
+canonical symbol + market once; the mapping is remembered per user.
+
+1. **SQL Editor → New query** and run `scripts/migrations/0009_symbol_aliases.sql`.
+2. The migration adds a `symbol_aliases JSONB` column to `profiles`. Until it
+   runs, saving a disambiguated symbol will fail.
+
 ## 4. Fill in `.env.local`
 
 Copy `.env.example` to `.env.local`, then fill in three values:

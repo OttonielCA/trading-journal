@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import PageTransition from "@/components/PageTransition";
 import Link from "next/link";
 import DeleteTradeButton from "@/components/DeleteTradeButton";
+import LogAgainButton from "@/components/LogAgainButton";
 import TradeEventTimeline from "@/components/TradeEventTimeline";
 import TradeEventComposer from "@/components/TradeEventComposer";
 import PlannedTradeActions from "@/components/PlannedTradeActions";
@@ -218,12 +219,12 @@ export default async function TradeDetailPage({
           <Panel title="Trade Details">
             <SpecRow label="Entry Price" value={`$${formatPrice(trade.entry_price)}`} />
             <SpecRow
-              label="Exit Price"
+              label="Final Close"
               value={trade.exit_price ? `$${formatPrice(trade.exit_price)}` : "—"}
             />
             <SpecRow label="Size" value={trade.lot_size || "—"} />
             <SpecRow label="Entry Time" value={dateStr} />
-            <SpecRow label="Exit Time" value={exitDate ?? "—"} />
+            <SpecRow label="Close Time" value={exitDate ?? "—"} />
           </Panel>
 
           <Panel title="Risk Management">
@@ -323,7 +324,7 @@ export default async function TradeDetailPage({
               <p className="mt-4 border-t border-hair pt-4 text-sm text-dim">
                 Management logging opens once this setup is entered.{" "}
                 <Link
-                  href={`/trades/${trade.id}/edit`}
+                  href={`/history/${trade.id}/edit`}
                   className="text-ink underline underline-offset-4"
                 >
                   Edit the trade
@@ -334,7 +335,7 @@ export default async function TradeDetailPage({
               <p className="mt-4 border-t border-hair pt-4 text-sm text-dim">
                 This trade is closed — management is locked.{" "}
                 <Link
-                  href={`/trades/${trade.id}/edit`}
+                  href={`/history/${trade.id}/edit`}
                   className="text-ink underline underline-offset-4"
                 >
                   Edit the trade
@@ -383,11 +384,12 @@ export default async function TradeDetailPage({
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:gap-4">
           <Link
-            href={`/trades/${trade.id}/edit`}
+            href={`/history/${trade.id}/edit`}
             className="btn btn-primary min-h-12 w-full sm:w-auto sm:px-8"
           >
             Edit Trade
           </Link>
+          <LogAgainButton trade={trade} />
           <div className="sm:flex-none">
             <DeleteTradeButton
               tradeId={trade.id!}

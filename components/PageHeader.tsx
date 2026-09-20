@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import LocalClock from "@/components/LocalClock";
 import ProfileMenu from "@/components/ProfileMenu";
+import Wordmark from "@/components/Wordmark";
 
 const NAV_LINKS = [
   { href: "/", label: "Journal" },
-  { href: "/trades", label: "Trades" },
+  { href: "/history", label: "History" },
   { href: "/analytics", label: "Analytics" },
 ];
 
@@ -21,24 +22,52 @@ const NAV_LINKS = [
 export default function PageHeader() {
   const [compact, setCompact] = useState(false);
   const pathname = usePathname();
+  const compactRef = useRef(false);
 
   useEffect(() => {
     let raf = 0;
+    let lastY = Math.max(0, window.scrollY);
+    // Ignore scroll for a beat after a toggle: the height change itself moves
+    // the scroll position, which would otherwise re-trigger the toggle and
+    // make the header bounce near the top.
+    let cooldownUntil = 0;
 
-    const update = () => {
+    const apply = (next: boolean) => {
+      compactRef.current = next;
+      cooldownUntil = Date.now() + 250;
+      setCompact(next);
+    };
+
+    const update = (initial = false) => {
       raf = 0;
-      const y = window.scrollY;
-      // Hysteresis: collapse only after clearly scrolling down, and expand
-      // only when back near the top. A single threshold oscillates because
-      // shrinking the header changes the page height mid-scroll.
-      setCompact((prev) => (prev ? y > 8 : y > 72));
+      // Clamp so iOS overscroll (negative scrollY) can't flip the state.
+      const y = Math.max(0, window.scrollY);
+
+      if (initial) {
+        lastY = y;
+        apply(y > 72);
+        return;
+      }
+
+      const goingUp = y < lastY;
+      const goingDown = y > lastY;
+      lastY = y;
+
+      if (Date.now() < cooldownUntil) return;
+
+      if (compactRef.current) {
+        // Collapsed: expand only right at the top while moving upward.
+        if (goingUp && y <= 8) apply(false);
+      } else if (goingDown && y > 72) {
+        apply(true);
+      }
     };
 
     const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
+      if (!raf) raf = requestAnimationFrame(() => update(false));
     };
 
-    update();
+    update(true);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
@@ -69,15 +98,13 @@ export default function PageHeader() {
         >
           <div className="min-w-0">
             <h1
-              className={`wordmark lowercase text-ink transition-[font-size] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              className={`text-ink transition-[font-size] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
                 compact
                   ? "text-[15px]"
                   : "text-[clamp(17px,calc(10vw_-_14px),30px)] sm:text-[44px]"
               }`}
             >
-              <span className="text-dim">[</span>
-              chrt
-              <span className="text-dim">]</span>
+              <Wordmark />
             </h1>
           </div>
 

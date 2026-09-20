@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getOrigin } from "@/lib/origin";
 import { emailExists } from "@/lib/db";
+import { getProfile } from "@/lib/profile";
 
 const EMAIL_TAKEN =
   "An account with this email already exists. Sign in instead.";
@@ -61,7 +62,8 @@ export async function signUp(formData: FormData) {
     email,
     password,
     options: {
-      emailRedirectTo: `${origin}/auth/callback`,
+      // Send a freshly confirmed account straight into onboarding.
+      emailRedirectTo: `${origin}/auth/callback?next=/onboarding`,
     },
   });
 
@@ -88,7 +90,9 @@ export async function getAccountProfile() {
   const {
     data: { user },
   } = await createSupabaseServerClient().auth.getUser();
-  return { email: user?.email ?? null };
+  if (!user) return { email: null, name: null };
+  const profile = await getProfile(user.id);
+  return { email: user.email ?? null, name: profile?.display_name ?? null };
 }
 
 export async function signOut() {

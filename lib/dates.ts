@@ -145,6 +145,40 @@ export function fromLocalDatetimeInput(value: string | null): number | null {
 }
 
 /**
+ * The local calendar day an instant belongs to, as `"YYYY-MM-DD"`. This is the
+ * key a daily recall is stored under, so it must match the day the trader was
+ * living in — computed in `timeZone` (from the `chrt-tz` cookie) on the server,
+ * or in the browser's own zone when omitted. Uses the same `zonedParts`
+ * normalization as the other formatters, so SSR and hydration agree.
+ */
+export function localDayKey(unixSeconds: number, timeZone?: string): string {
+  const p = zonedParts(unixSeconds, timeZone);
+  return `${p.year}-${pad(p.month + 1)}-${pad(p.day)}`;
+}
+
+/**
+ * `"YYYY-MM-DD"` for today in `timeZone`. Convenience wrapper used by pages
+ * that need the current recall day without re-deriving it from an instant.
+ */
+export function todayDayKey(timeZone?: string, now: Date = new Date()): string {
+  return localDayKey(Math.floor(now.getTime() / 1000), timeZone);
+}
+
+/**
+ * Render a `"YYYY-MM-DD"` day key as `"Sep 7, 2026"` without constructing a
+ * `Date` (which would reinterpret the value in the runtime's zone and can shift
+ * the day by one). Returns the input unchanged if it can't be parsed.
+ */
+export function formatDayKey(dayKey: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
+  if (!match) return dayKey;
+  const month = Number(match[2]) - 1;
+  const monthLabel = MONTHS_SHORT[month];
+  if (monthLabel == null) return dayKey;
+  return `${monthLabel} ${Number(match[3])}, ${match[1]}`;
+}
+
+/**
  * Unix seconds for the start of the current calendar day in `timeZone`.
  * Falls back to the runtime's local day when no valid zone is supplied.
  */

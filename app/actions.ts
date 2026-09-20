@@ -7,7 +7,6 @@ import {
   getTrades,
   updateTrade,
   deleteTrade,
-  getRecentSymbols,
   createTradeEvent,
   createTradeEvents,
   getTradeEvents,
@@ -21,12 +20,21 @@ import {
   type TradeStatus,
 } from "@/lib/db";
 import { requireUser } from "@/lib/supabase/server";
+import { getCurrentProfile, setSymbolAlias } from "@/lib/profile";
+import {
+  isKnownInstrument,
+  normalizeSymbol,
+  resolveSymbolAlias,
+  UNTRACKED_SYMBOL_MESSAGE,
+  instrumentSpec,
+} from "@/lib/instruments";
+import type { Profile } from "@/lib/profile";
 import { eventMeta, EVENT_KINDS } from "@/lib/events";
+import { MARKETS } from "@/lib/options";
 import {
   computeMetrics,
   deriveSession,
   autoChartUrl,
-  normalizeSymbol,
 } from "@/lib/calc";
 
 type BuiltTrade = Omit<Trade, "entry_time" | "exit_time" | "created_at" | "id">;
@@ -60,16 +68,70 @@ function readTradeStatus(formData: FormData, fallback: TradeStatus): TradeStatus
     : fallback;
 }
 
+const MARKET_VALUES = new Set(MARKETS.map((m) => m.value));
+
+function resolveSpec(
+  symbol: string,
+  profile: Pick<Profile, "markets" | "symbol_specs"> | null | undefined,
+  market?: string | null
+) {
+  // An explicit market (from a saved alias or one just supplied) wins; otherwise
+  // the trader's first market disambiguates an unknown ticker so it can't be
+  // sized as an FX pair. Per-symbol overrides always win inside instrumentSpec.
+  const effectiveMarket = market ?? profile?.markets?.[0] ?? null;
+  return instrumentSpec(symbol, effectiveMarket, profile?.symbol_specs ?? null);
+}
+
+/**
+ * Resolves the submitted ticker to a canonical symbol + market. A previously
+ * saved alias wins; an exactly-known instrument needs no mapping; anything
+ * else must arrive with a `resolved_symbol` + `resolved_market` (from the
+ * form's Add Context panel), which is then persisted for next time.
+ */
+async function resolveSubmittedSymbol(
+  userId: string,
+  formData: FormData,
+  profile: Profile | null
+): Promise<{ symbol: string; market: string | null } | { error: string }> {
+  const raw = formData.get("symbol");
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { error: "Symbol is required" };
+  }
+
+  const key = normalizeSymbol(raw);
+  const aliases = profile?.symbol_aliases ?? {};
+  const alias = resolveSymbolAlias(key, aliases);
+  if (alias) return { symbol: alias.symbol, market: alias.market };
+
+  if (isKnownInstrument(key, { symbolSpecs: profile?.symbol_specs, aliases })) {
+    return { symbol: key, market: profile?.markets?.[0] ?? null };
+  }
+
+  const resolvedRaw = formData.get("resolved_symbol");
+  const marketRaw = formData.get("resolved_market");
+  const canonical =
+    typeof resolvedRaw === "string" ? normalizeSymbol(resolvedRaw) : "";
+  const market = typeof marketRaw === "string" ? marketRaw.trim() : "";
+  if (!canonical || !MARKET_VALUES.has(market)) {
+    return { error: UNTRACKED_SYMBOL_MESSAGE };
+  }
+
+  await setSymbolAlias(userId, key, { symbol: canonical, market });
+  return { symbol: canonical, market };
+}
+
 function buildTrade(
   formData: FormData,
   entryTime: number,
+  resolved: { symbol: string; market: string | null },
+  profile: Pick<Profile, "markets" | "symbol_specs" | "base_currency"> | null =
+    null,
   existingStatus: TradeStatus = "entered"
 ): BuiltTrade | { error: string } {
-  const symbol = formData.get("symbol");
   const direction = formData.get("direction");
   const entryPrice = optionalNumber(formData, "entry_price");
 
-  if (typeof symbol !== "string" || !symbol.trim()) {
+  if (!resolved.symbol) {
     return { error: "Symbol is required" };
   }
   if (direction !== "long" && direction !== "short") {
@@ -81,7 +143,10 @@ function buildTrade(
 
   const exitPrice = optionalNumber(formData, "exit_price");
   const riskPercent = optionalNumber(formData, "risk_percent");
-  const normalized = normalizeSymbol(symbol);
+  const normalized = resolved.symbol;
+  const accountCurrency = profile?.base_currency ?? null;
+  // Same spec resolution the form used, so the preview equals what is stored.
+  const spec = resolveSpec(normalized, profile, resolved.market);
 
   // A planned / no-entry setup can never carry an exit; and any exit means the
   // trade was entered, so the two can't disagree.
@@ -91,6 +156,8 @@ function buildTrade(
 
   const metrics = computeMetrics({
     symbol: normalized,
+    contractSize: spec.contractSize,
+    accountCurrency,
     direction,
     entry_price: entryPrice,
     exit_price: activeExit,
@@ -115,6 +182,7 @@ function buildTrade(
     risk_percent: riskPercent,
     risk_amount: metrics.risk_amount,
     risk_reward_ratio: metrics.risk_reward_ratio,
+    target_rr: optionalNumber(formData, "target_rr"),
     timeframe: (formData.get("timeframe") as string) || null,
     session: session ?? deriveSession(entryTime),
     setup_type: (formData.get("setup_type") as string) || null,
@@ -129,12 +197,24 @@ function buildTrade(
   };
 }
 
-export async function addTrade(formData: FormData) {
+export async function addTrade(
+  formData: FormData
+): Promise<{ ok: boolean; error?: string }> {
   const user = await requireUser();
+  const profile = await getCurrentProfile();
   const now = Math.floor(Date.now() / 1000);
   const entryTime = optionalUnix(formData, "entry_time") ?? now;
-  const trade = buildTrade(formData, entryTime);
-  if ("error" in trade) return;
+  const resolved = await resolveSubmittedSymbol(user.id, formData, profile);
+  if ("error" in resolved) return { ok: false, error: resolved.error };
+
+  const trade = buildTrade(
+    formData,
+    entryTime,
+    resolved,
+    profile,
+    "entered"
+  );
+  if ("error" in trade) return { ok: false, error: trade.error };
 
   const id = await createTrade(user.id, {
     ...trade,
@@ -155,18 +235,33 @@ export async function addTrade(formData: FormData) {
     price: trade.entry_price,
   });
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
+  revalidatePath("/settings");
+  return { ok: true };
 }
 
-export async function editTrade(id: number, formData: FormData) {
+export async function editTrade(
+  id: number,
+  formData: FormData
+): Promise<{ ok: boolean; error?: string }> {
   const user = await requireUser();
   const now = Math.floor(Date.now() / 1000);
   const existing = await getTradeById(user.id, id);
-  if (!existing) return;
+  if (!existing) return { ok: false, error: "Trade not found" };
+  const profile = await getCurrentProfile();
   const entryTime = optionalUnix(formData, "entry_time") ?? now;
-  const trade = buildTrade(formData, entryTime, existing.status ?? "entered");
-  if ("error" in trade) return;
+  const resolved = await resolveSubmittedSymbol(user.id, formData, profile);
+  if ("error" in resolved) return { ok: false, error: resolved.error };
+
+  const trade = buildTrade(
+    formData,
+    entryTime,
+    resolved,
+    profile,
+    existing.status ?? "entered"
+  );
+  if ("error" in trade) return { ok: false, error: trade.error };
 
   let exitTime: number | null = null;
   if (trade.exit_price != null) {
@@ -187,9 +282,11 @@ export async function editTrade(id: number, formData: FormData) {
   });
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${id}`);
+  revalidatePath(`/history/${id}`);
+  revalidatePath("/settings");
+  return { ok: true };
 }
 
 /**
@@ -210,7 +307,7 @@ export async function closeTrade(
     return { ok: false, error: "Trade can't be closed" };
   }
   if (!Number.isFinite(exitPrice) || exitPrice <= 0) {
-    return { ok: false, error: "Enter a valid exit price" };
+    return { ok: false, error: "Enter a valid close price" };
   }
 
   const closedAt = isPositive(exitTime)
@@ -220,8 +317,11 @@ export async function closeTrade(
     return { ok: false, error: "Exit time can't be before entry" };
   }
 
+  const profile = await getCurrentProfile();
   const metrics = computeMetrics({
     symbol: trade.symbol,
+    contractSize: resolveSpec(trade.symbol, profile).contractSize,
+    accountCurrency: profile?.base_currency ?? null,
     direction: trade.direction,
     entry_price: trade.entry_price,
     exit_price: exitPrice,
@@ -245,9 +345,9 @@ export async function closeTrade(
   });
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${id}`);
+  revalidatePath(`/history/${id}`);
   return { ok: true };
 }
 
@@ -272,9 +372,9 @@ export async function markTradeEntered(id: number) {
   });
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${id}`);
+  revalidatePath(`/history/${id}`);
 }
 
 /**
@@ -295,9 +395,9 @@ export async function cancelPlannedTrade(id: number) {
   });
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${id}`);
+  revalidatePath(`/history/${id}`);
 }
 
 /**
@@ -430,11 +530,11 @@ function normalizeEvent(
   };
 }
 
-const REVALIDATE_TRADE_PATHS = ["/", "/trades", "/analytics"] as const;
+const REVALIDATE_TRADE_PATHS = ["/", "/history", "/analytics"] as const;
 
 function revalidateTrade(id: number) {
   for (const path of REVALIDATE_TRADE_PATHS) revalidatePath(path);
-  revalidatePath(`/trades/${id}`);
+  revalidatePath(`/history/${id}`);
 }
 
 /**
@@ -564,9 +664,9 @@ export async function updateTradeEvent(
   await resyncMirrors(user.id, trade);
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${existing.trade_id}`);
+  revalidatePath(`/history/${existing.trade_id}`);
   return { ok: true };
 }
 
@@ -580,9 +680,9 @@ export async function removeTradeEvent(eventId: number) {
   if (trade) await resyncMirrors(user.id, trade);
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-  revalidatePath(`/trades/${tradeId}`);
+  revalidatePath(`/history/${tradeId}`);
 }
 
 /** Delete a logged batch and recompute each affected trade's mirrors once. */
@@ -594,11 +694,11 @@ export async function removeTradeEvents(eventIds: number[]) {
   for (const tradeId of tradeIds) {
     const trade = await getTradeById(user.id, tradeId);
     if (trade) await resyncMirrors(user.id, trade);
-    revalidatePath(`/trades/${tradeId}`);
+    revalidatePath(`/history/${tradeId}`);
   }
 
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
 }
 
@@ -606,12 +706,6 @@ export async function removeTrade(id: number) {
   const user = await requireUser();
   await deleteTrade(user.id, id);
   revalidatePath("/");
-  revalidatePath("/trades");
+  revalidatePath("/history");
   revalidatePath("/analytics");
-}
-
-/** Recent symbols for the mobile quick-log drawer's autocomplete. */
-export async function fetchRecentSymbols() {
-  const user = await requireUser();
-  return getRecentSymbols(user.id, 5);
 }

@@ -1,9 +1,33 @@
 "use client";
 
 import { addTrade } from "@/app/actions";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { fromLocalDatetimeInput, toLocalDatetimeInput } from "@/lib/dates";
+import { lotsForRiskMoney } from "@/lib/calc";
+import {
+  BUILT_IN_SYMBOLS,
+  convertToAccount,
+  guessMarket,
+  instrumentSpec,
+  isKnownInstrument,
+  quoteCurrency,
+  resolveSymbolAlias,
+  suggestCanonicalSymbol,
+  symbolCandidates,
+  UNTRACKED_SYMBOL_MESSAGE,
+} from "@/lib/instruments";
+import {
+  EMOTIONS,
+  MARKETS,
+  SESSIONS,
+  SETUPS,
+  TIMEFRAMES,
+  type FormOptions,
+} from "@/lib/options";
+import type { ProfileDefaults } from "@/lib/profile";
+import type { TradePrefill } from "@/lib/personalization";
+import { usePersonalization } from "@/components/TradePersonalization";
 import {
   Drawer,
   DrawerContent,
@@ -21,7 +45,8 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface TradeFormProps {
-  recentSymbols: string[];
+  /** Recent symbols for the datalist (merged with profile/history options). */
+  recentSymbols?: string[];
   /** "inline" = home card with a context drawer; "all" = every field shown. */
   layout?: "inline" | "all";
   /** Unique form id so the inline form and quick-log drawer can coexist. */
@@ -30,6 +55,12 @@ interface TradeFormProps {
   onSaved?: () => void;
   /** Viewer's IANA timezone (from the server) for display formatting. */
   timeZone?: string;
+  /** Profile-derived defaults, applied only when localStorage has nothing. */
+  defaults?: ProfileDefaults | null;
+  /** Profile-derived option lists (symbols, setups, timeframes, sessions). */
+  formOptions?: FormOptions | null;
+  /** Values copied from an existing trade ("Log again"). */
+  prefill?: TradePrefill | null;
 }
 
 interface RememberedValues {
@@ -65,44 +96,66 @@ interface FormSnapshot {
   followedPlan: boolean;
   planned: boolean;
   riskPercent: string;
+  riskAmount: string;
+  sizeMode: "percent" | "amount";
+  sizeAuto: boolean;
   timeframe: string;
   session: string;
   setupType: string;
   emotionalState: string;
   stopLossPrice: string;
   takeProfitPrice: string;
+  targetRr: string;
   chartUrl: string;
   tags: string;
   notes: string;
 }
 
-const LOT_PRESETS = ["0.01", "0.1", "1.0", "5.0", "10"];
-const TIMEFRAMES = ["M5", "M15", "M30", "H1", "H4", "D1"];
-const SESSIONS = ["Asian", "London", "New York", "Overlap"];
-const SETUPS = ["Breakout", "Pullback", "Reversal", "Continuation", "Range"];
-const EMOTIONS = ["Calm", "Confident", "Anxious", "Fearful", "FOMO", "Revenge"];
+const RISK_PERCENT_PRESETS = [0.25, 0.5, 1, 2];
+
+/** Money for the risk preview, suffixed with the profile's currency code. */
+function formatMoney(value: number, currency: string | null): string {
+  const amount = new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 2,
+  }).format(value);
+  return currency ? `${amount} ${currency}` : amount;
+}
 
 export default function TradeForm({
-  recentSymbols,
+  recentSymbols = [],
   layout = "inline",
   formId = "log",
   onSaved,
   timeZone,
+  defaults: defaultsProp,
+  formOptions: formOptionsProp,
+  prefill,
 }: TradeFormProps) {
   const showAll = layout === "all";
   const isMobile = useIsMobile();
+  const personalization = usePersonalization();
+  // Context supplies the profile defaults/options; explicit props still win.
+  const defaults = defaultsProp ?? personalization?.defaults ?? null;
+  const formOptions = formOptionsProp ?? personalization?.options ?? null;
   const formRef = useRef<HTMLFormElement>(null);
   const [symbol, setSymbol] = useState("");
+  const [resolvedSymbol, setResolvedSymbol] = useState("");
+  const [resolvedMarket, setResolvedMarket] = useState("");
   const [direction, setDirection] = useState<"long" | "short">("long");
   const [contextOpen, setContextOpen] = useState(false);
   const [lotSize, setLotSize] = useState("1.0");
+  const [entryPrice, setEntryPrice] = useState("");
   const [riskPercent, setRiskPercent] = useState("");
+  const [riskAmount, setRiskAmount] = useState("");
+  const [sizeMode, setSizeMode] = useState<"percent" | "amount">("percent");
+  const [sizeAuto, setSizeAuto] = useState(true);
   const [timeframe, setTimeframe] = useState("");
   const [session, setSession] = useState("");
   const [setupType, setSetupType] = useState("");
   const [emotionalState, setEmotionalState] = useState("");
   const [stopLossPrice, setStopLossPrice] = useState("");
   const [takeProfitPrice, setTakeProfitPrice] = useState("");
+  const [targetRr, setTargetRr] = useState("");
   const [chartUrl, setChartUrl] = useState("");
   const [tags, setTags] = useState("");
   const [notes, setNotes] = useState("");
@@ -116,26 +169,184 @@ export default function TradeForm({
   const uid = formId;
   const symbolsListId = `${uid}-recent-symbols`;
 
+  const hiddenSymbols = useMemo(
+    () => new Set(personalization?.hiddenSymbols ?? []),
+    [personalization?.hiddenSymbols]
+  );
+
+  // Profile-derived lists lead, with the standard presets as fallback.
+  const timeframeOptions = formOptions?.timeframes ?? TIMEFRAMES;
+  const sessionOptions = formOptions?.sessions ?? SESSIONS;
+  const setupOptions = formOptions?.setups ?? SETUPS;
+  // History symbols arrive separately, so hidden ones must be filtered here too
+  // — otherwise removing a chip in Settings leaves it in the quick list.
+  const symbolSuggestions = useMemo(
+    () =>
+      Array.from(
+        new Set([...(formOptions?.symbols ?? []), ...recentSymbols])
+      ).filter((sym) => !hiddenSymbols.has(sym)),
+    [formOptions?.symbols, recentSymbols, hiddenSymbols]
+  );
+  const symbolAliases = useMemo(
+    () => personalization?.symbolAliases ?? {},
+    [personalization?.symbolAliases]
+  );
+  // Only an instrument the server already knows (built-in, saved spec, alias)
+  // can auto-resolve; a bare user-saved ticker still needs a market.
+  const isServerKnown = (candidate: string) =>
+    isKnownInstrument(candidate, {
+      symbolSpecs: personalization?.symbolSpecs,
+      aliases: symbolAliases,
+    });
+  // Prefix matches for the current input, the trader's own symbols first.
+  const candidates = useMemo(
+    () =>
+      symbol.trim()
+        ? symbolCandidates(symbol, symbolSuggestions, BUILT_IN_SYMBOLS)
+        : [],
+    [symbol, symbolSuggestions]
+  );
+
+  const balance = personalization?.accountBalance ?? null;
+  const baseCurrency = personalization?.baseCurrency ?? null;
+  const rates = personalization?.rates;
+  const markets = personalization?.markets ?? [];
+  const aliasMatch = resolveSymbolAlias(symbol, symbolAliases);
+  const knownSymbol = isKnownInstrument(symbol, {
+    symbolSpecs: personalization?.symbolSpecs,
+    aliases: symbolAliases,
+  });
+  // An abbreviation of the trader's own symbols ("EU" → their top EUR pair, or
+  // "XAU" → "XAUUSD") resolves itself; a genuinely unknown stem asks for a market.
+  // Two characters minimum so a lone first keystroke never commits a symbol.
+  const hasSymbolStem = symbol.trim().length >= 2;
+  const suggestedSymbol =
+    hasSymbolStem && !aliasMatch && !knownSymbol
+      ? suggestCanonicalSymbol(
+          symbol,
+          symbolSuggestions,
+          BUILT_IN_SYMBOLS,
+          isServerKnown
+        )
+      : null;
+  const effectiveSymbol = aliasMatch?.symbol ?? suggestedSymbol ?? symbol;
+  const effectiveMarket = aliasMatch?.market ?? markets[0] ?? null;
+  const needsMarket =
+    hasSymbolStem && !aliasMatch && !knownSymbol && !suggestedSymbol;
+  const disambiguationReady =
+    resolvedSymbol.trim().length > 0 && resolvedMarket.length > 0;
+  const canSave = !needsMarket || disambiguationReady;
+  const entryNum = Number(entryPrice);
+  const stopNum = Number(stopLossPrice);
+  const tpNum = Number(takeProfitPrice);
+  const riskNum = Number(riskPercent);
+  const amountNum = Number(riskAmount);
+  // Resolve against the alias's market (or the trader's first) so a known-market
+  // symbol is never sized as an FX pair. Per-symbol overrides always win inside.
+  const spec = instrumentSpec(
+    effectiveSymbol,
+    effectiveMarket,
+    personalization?.symbolSpecs
+  );
+  // An unrecognized symbol in an unknown market still resolves to the FX
+  // fallback; flag it so the user can set a real contract size in Settings.
+  const estimatedSpec =
+    effectiveSymbol.trim().length > 0 &&
+    spec.contractSize === 100000 &&
+    !/^[A-Z]{6}$/.test(effectiveSymbol.trim().toUpperCase());
+  const lotsNum = Number(lotSize);
+
+  // Money at risk from the active basis: a % of balance, or a fixed amount.
+  const riskMoney =
+    sizeMode === "percent"
+      ? balance != null && balance > 0 && riskNum > 0
+        ? balance * (riskNum / 100)
+        : null
+      : amountNum > 0
+        ? amountNum
+        : null;
+
+  const computedLots =
+    riskMoney != null && entryNum > 0 && stopNum > 0 && symbol.trim()
+      ? lotsForRiskMoney({
+          symbol,
+          direction,
+          entry_price: entryNum,
+          stop_loss_price: stopNum,
+          riskMoney,
+          accountCurrency: baseCurrency,
+          rates,
+          spec,
+        })
+      : null;
+
+  // Live money outcomes at the stop and target, from the current lot size. The
+  // formula yields the instrument's quote currency; convert to the account's
+  // before showing, so a non-account-quoted pair isn't mislabelled.
+  const toAccount = (value: number) =>
+    convertToAccount(value, quoteCurrency(symbol), baseCurrency, rates);
+  const stopDistance = Math.abs(entryNum - stopNum);
+  const targetDistance = Math.abs(tpNum - entryNum);
+  const lossAtSl =
+    lotsNum > 0 && stopDistance > 0 && entryNum > 0 && stopNum > 0
+      ? toAccount(stopDistance * lotsNum * spec.contractSize)
+      : null;
+  const gainAtTp =
+    lotsNum > 0 && targetDistance > 0 && entryNum > 0 && tpNum > 0
+      ? toAccount(targetDistance * lotsNum * spec.contractSize)
+      : null;
+  const rrAtTp =
+    lossAtSl != null && gainAtTp != null && lossAtSl > 0
+      ? gainAtTp / lossAtSl
+      : null;
+  const pctOfAccount = (amount: number | null) =>
+    amount != null && balance != null && balance > 0
+      ? `${((amount / balance) * 100).toFixed(2)}%`
+      : null;
+
+  // In amount mode the stored risk % is derived from the amount and balance.
+  const effectiveRiskPercent =
+    sizeMode === "percent"
+      ? riskPercent
+      : balance != null && balance > 0 && amountNum > 0
+        ? String(Number(((amountNum / balance) * 100).toFixed(2)))
+        : "";
+
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    let values: Partial<RememberedValues> = {};
+    // A "Log again" prefill is authoritative; don't pull stale localStorage.
+    if (!prefill && typeof window !== "undefined") {
       const stored = localStorage.getItem("tradeFormLastValues");
       if (stored) {
         try {
-          const values: RememberedValues = JSON.parse(stored);
-          // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage restore must happen after hydration
-          setSymbol(values.symbol || "");
-          setRiskPercent(values.risk_percent || "");
-          setTimeframe(values.timeframe || "");
-          setSession(values.session || "");
-          setSetupType(values.setup_type || "");
-          setEmotionalState(values.emotional_state || "");
-          setLotSize(values.lot_size || "1.0");
+          values = JSON.parse(stored) as RememberedValues;
         } catch {
           // Ignore parse errors
         }
       }
     }
-  }, []);
+    // Prefill > saved last-used > profile defaults.
+    /* eslint-disable react-hooks/set-state-in-effect -- localStorage restore must happen after hydration */
+    const rememberedSymbol = prefill?.symbol ?? values.symbol ?? "";
+    setSymbol(
+      hiddenSymbols.has(rememberedSymbol.toUpperCase()) ? "" : rememberedSymbol
+    );
+    setResolvedSymbol("");
+    setResolvedMarket("");
+    setDirection(prefill?.direction ?? "long");
+    setRiskPercent(
+      values.risk_percent ||
+        (defaults?.riskPercent != null ? String(defaults.riskPercent) : "")
+    );
+    setTimeframe(prefill?.timeframe ?? values.timeframe ?? defaults?.timeframe ?? "");
+    setSession(prefill?.session ?? values.session ?? defaults?.session ?? "");
+    setSetupType(prefill?.setup_type ?? values.setup_type ?? defaults?.setup ?? "");
+    setEmotionalState(values.emotional_state || "");
+    setLotSize(values.lot_size || "1.0");
+    setTags(prefill?.tags ?? "");
+    setNotes(prefill?.notes ?? "");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [defaults, prefill, hiddenSymbols]);
 
   useEffect(() => {
     // Default the timestamps to the browser's local "now". Computed in an
@@ -153,8 +364,115 @@ export default function TradeForm({
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [timeZone]);
 
+  useEffect(() => {
+    // Auto-fill Size from the risk basis until the user edits it by hand.
+    if (!sizeAuto || computedLots == null) return;
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- size derived from entry/stop/risk */
+    setLotSize(String(computedLots));
+  }, [computedLots, sizeAuto]);
+
+  useEffect(() => {
+    // A previously saved abbreviation defaults to its real symbol, including
+    // on mount (a remembered "XAU" becomes "XAUUSD") and right after the alias
+    // is persisted and the profile context refreshes.
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- saved alias collapses to its canonical symbol */
+    setSymbol((prev) => {
+      const canonical = resolveSymbolAlias(prev, symbolAliases)?.symbol;
+      return canonical && canonical !== prev ? canonical : prev;
+    });
+  }, [symbolAliases]);
+
+  /** Uppercases as typed; a new ticker invalidates any pending mapping. */
+  function setSymbolInput(value: string) {
+    setSymbol(value.toUpperCase());
+    setResolvedSymbol("");
+    setResolvedMarket("");
+  }
+
+  /** Records a full symbol and pre-fills the market guess unless already set. */
+  function applyFullSymbol(value: string) {
+    const canonical = value.toUpperCase();
+    setResolvedSymbol(canonical);
+    if (!resolvedMarket) {
+      const guess = guessMarket(canonical);
+      if (guess) setResolvedMarket(guess);
+    }
+  }
+
+  /** Prefix-chip tap: adopt a known match, or pre-fill it as a pending mapping. */
+  function chooseCandidate(candidate: string) {
+    if (isServerKnown(candidate)) {
+      setResolvedSymbol("");
+      setResolvedMarket("");
+      setSymbol(candidate);
+      return;
+    }
+    setSymbol(candidate);
+    setResolvedSymbol(candidate);
+    setResolvedMarket(guessMarket(candidate) ?? "");
+  }
+
+  /**
+   * The real symbol an input expands to: a saved alias, an already-known
+   * instrument (unchanged), or a unique abbreviation of a known symbol
+   * (`XAU` → `XAUUSD`). Falls back to the input itself when ambiguous/unknown.
+   */
+  function canonicalSymbol(value: string): string {
+    const input = value.toUpperCase();
+    if (input.trim().length < 2) return input;
+    const alias = resolveSymbolAlias(input, symbolAliases);
+    if (alias) return alias.symbol;
+    if (
+      isKnownInstrument(input, {
+        symbolSpecs: personalization?.symbolSpecs,
+        aliases: symbolAliases,
+      })
+    ) {
+      return input;
+    }
+    return (
+      suggestCanonicalSymbol(
+        input,
+        symbolSuggestions,
+        BUILT_IN_SYMBOLS,
+        isServerKnown
+      ) ?? input
+    );
+  }
+
+  /**
+   * On blur, a saved alias or unique abbreviation is expanded in place to the
+   * real symbol, so the user never re-enters the market.
+   */
+  function commitSymbol() {
+    const canonical = canonicalSymbol(symbol);
+    if (canonical && canonical !== symbol) {
+      setResolvedSymbol("");
+      setResolvedMarket("");
+      setSymbol(canonical);
+    }
+  }
+
+  /** A deliberate pick (chip / prefill) resolves the alias immediately. */
+  function chooseSymbol(value: string) {
+    setResolvedSymbol("");
+    setResolvedMarket("");
+    setSymbol(canonicalSymbol(value));
+  }
+
   async function handleSubmit(formData: FormData) {
-    const loggedSymbol = (formData.get("symbol") as string) || symbol;
+    // Expand a saved alias / unique abbreviation before the server sees it, so
+    // "XAU" is stored as "XAUUSD" even if the field never blurred.
+    const rawSymbol = (formData.get("symbol") as string) || symbol;
+    const canonical = canonicalSymbol(rawSymbol);
+    if (canonical && canonical !== rawSymbol) formData.set("symbol", canonical);
+
+    if (needsMarket && !disambiguationReady) {
+      toast.error(UNTRACKED_SYMBOL_MESSAGE);
+      return;
+    }
+
+    const loggedSymbol = canonical;
 
     // Convert the local wall-clock fields to absolute Unix seconds here, where
     // the browser's timezone is known, so the server never has to guess.
@@ -166,7 +484,11 @@ export default function TradeForm({
       if (exitUnix != null) formData.set("exit_time", String(exitUnix));
     }
 
-    await addTrade(formData);
+    const result = await addTrade(formData);
+    if (!result.ok) {
+      toast.error(result.error ?? "Couldn't save trade");
+      return;
+    }
 
     const rememberedValues: RememberedValues = {
       symbol: loggedSymbol,
@@ -185,9 +507,16 @@ export default function TradeForm({
     formRef.current?.reset();
     setDirection("long");
     setContextOpen(false);
+    setResolvedSymbol("");
+    setResolvedMarket("");
     setPlanned(false);
+    setEntryPrice("");
+    setRiskAmount("");
+    setSizeMode("percent");
+    setSizeAuto(true);
     setStopLossPrice("");
     setTakeProfitPrice("");
+    setTargetRr("");
     setChartUrl("");
     setTags("");
     setNotes("");
@@ -217,15 +546,21 @@ export default function TradeForm({
 
   function restoreSnapshot(snapshot: FormSnapshot) {
     setSymbol(snapshot.symbol);
+    setResolvedSymbol("");
+    setResolvedMarket("");
     setDirection(snapshot.direction);
     setLotSize(snapshot.lotSize);
     setRiskPercent(snapshot.riskPercent);
+    setRiskAmount(snapshot.riskAmount);
+    setSizeMode(snapshot.sizeMode);
+    setSizeAuto(snapshot.sizeAuto);
     setTimeframe(snapshot.timeframe);
     setSession(snapshot.session);
     setSetupType(snapshot.setupType);
     setEmotionalState(snapshot.emotionalState);
     setStopLossPrice(snapshot.stopLossPrice);
     setTakeProfitPrice(snapshot.takeProfitPrice);
+    setTargetRr(snapshot.targetRr);
     setChartUrl(snapshot.chartUrl);
     setTags(snapshot.tags);
     setNotes(snapshot.notes);
@@ -234,7 +569,7 @@ export default function TradeForm({
     setShowExitTime(snapshot.showExitTime);
     setEntryTime(snapshot.entryTime);
     setExitTime(snapshot.exitTime);
-    writeFormField("entry_price", snapshot.entryPrice);
+    setEntryPrice(snapshot.entryPrice);
     writeFormField("exit_price", snapshot.exitPrice);
 
     const remembered: RememberedValues = {
@@ -256,7 +591,7 @@ export default function TradeForm({
     const snapshot: FormSnapshot = {
       symbol,
       direction,
-      entryPrice: readFormField("entry_price"),
+      entryPrice,
       exitPrice: readFormField("exit_price"),
       lotSize,
       entryTime,
@@ -265,26 +600,37 @@ export default function TradeForm({
       followedPlan,
       planned,
       riskPercent,
+      riskAmount,
+      sizeMode,
+      sizeAuto,
       timeframe,
       session,
       setupType,
       emotionalState,
       stopLossPrice,
       takeProfitPrice,
+      targetRr,
       chartUrl,
       tags,
       notes,
     };
 
     setSymbol(DEFAULT_VALUES.symbol);
+    setResolvedSymbol("");
+    setResolvedMarket("");
     setRiskPercent(DEFAULT_VALUES.risk_percent);
+    setRiskAmount("");
+    setSizeMode("percent");
+    setSizeAuto(true);
     setTimeframe(DEFAULT_VALUES.timeframe);
     setSession(DEFAULT_VALUES.session);
     setSetupType(DEFAULT_VALUES.setup_type);
     setEmotionalState(DEFAULT_VALUES.emotional_state);
     setLotSize(DEFAULT_VALUES.lot_size);
+    setEntryPrice("");
     setStopLossPrice("");
     setTakeProfitPrice("");
+    setTargetRr("");
     setChartUrl("");
     setTags("");
     setNotes("");
@@ -310,9 +656,6 @@ export default function TradeForm({
   }
 
   const activeContextCount = [
-    stopLossPrice,
-    takeProfitPrice,
-    riskPercent,
     timeframe,
     session,
     setupType,
@@ -323,68 +666,120 @@ export default function TradeForm({
     notes,
   ].filter(Boolean).length;
 
+  const disambiguationFields = (
+    <div className="border border-loss px-4 py-3">
+      <p className="font-data text-xs uppercase tracking-[0.1em] text-loss">
+        {UNTRACKED_SYMBOL_MESSAGE}
+      </p>
+      {candidates.length > 0 && (
+        <div className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto">
+          {candidates.map((candidate) => (
+            <button
+              key={candidate}
+              type="button"
+              onClick={() => chooseCandidate(candidate)}
+              data-active={resolvedSymbol === candidate}
+              className="chip shrink-0"
+            >
+              {candidate}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 grid grid-cols-1 gap-3 @xl:grid-cols-2">
+        <div>
+          <label
+            htmlFor={`${uid}-resolved_symbol`}
+            className="spec-label mb-2 block"
+          >
+            Full symbol
+          </label>
+          <input
+            id={`${uid}-resolved_symbol`}
+            type="text"
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            value={resolvedSymbol}
+            onChange={(e) => applyFullSymbol(e.target.value)}
+            placeholder={candidates[0] ?? "XAUUSD"}
+            className="field font-medium tracking-wide"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor={`${uid}-resolved_market`}
+            className="spec-label mb-2 block"
+          >
+            Market
+          </label>
+          <select
+            id={`${uid}-resolved_market`}
+            value={resolvedMarket}
+            onChange={(e) => setResolvedMarket(e.target.value)}
+            className="field field-select"
+          >
+            <option value="">—</option>
+            {MARKETS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  );
+
   const contextFields = (
     <>
-      <div className="grid grid-cols-3 gap-3">
-        <div>
-          <label
-            htmlFor={`${uid}-stop_loss_price`}
-            className="spec-label mb-2 block"
-          >
-            Stop
-          </label>
-          <input
-            type="number"
-            id={`${uid}-stop_loss_price`}
-            name="stop_loss_price"
-            form={formId}
-            inputMode="decimal"
-            step="0.00001"
-            value={stopLossPrice}
-            onChange={(e) => setStopLossPrice(e.target.value)}
-            placeholder="—"
-            className="field"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor={`${uid}-take_profit_price`}
-            className="spec-label mb-2 block"
-          >
-            Target
-          </label>
-          <input
-            type="number"
-            id={`${uid}-take_profit_price`}
-            name="take_profit_price"
-            form={formId}
-            inputMode="decimal"
-            step="0.00001"
-            value={takeProfitPrice}
-            onChange={(e) => setTakeProfitPrice(e.target.value)}
-            placeholder="—"
-            className="field"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor={`${uid}-risk_percent`}
-            className="spec-label mb-2 block"
-          >
-            Risk %
-          </label>
-          <input
-            type="number"
-            id={`${uid}-risk_percent`}
-            form={formId}
-            inputMode="decimal"
-            step="0.1"
-            value={riskPercent}
-            onChange={(e) => setRiskPercent(e.target.value)}
-            placeholder="1.0"
-            className="field"
-          />
-        </div>
+      <div>
+        <label htmlFor={`${uid}-lot_size_ctx`} className="spec-label mb-2 block">
+          Size <span className="text-dim">/ lots</span>
+        </label>
+        <input
+          id={`${uid}-lot_size_ctx`}
+          type="number"
+          inputMode="decimal"
+          step="any"
+          min="0"
+          value={lotSize}
+          onChange={(e) => {
+            setLotSize(e.target.value);
+            setSizeAuto(false);
+          }}
+          placeholder="1.0"
+          className="field"
+        />
+        <p className="mt-2 text-[11px] leading-relaxed text-dim">
+          {sizeAuto && computedLots != null
+            ? "Auto-calculated from your risk"
+            : "Manual"}
+        </p>
+        {estimatedSpec && symbol.trim() && (
+          <p className="mt-1 text-[11px] leading-relaxed text-dim">
+            Contract size estimated for an unknown symbol — set it in Settings
+            for accurate sizing.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor={`${uid}-target_rr`} className="spec-label mb-2 block">
+          Target R:R <span className="text-dim">/ optional</span>
+        </label>
+        <input
+          id={`${uid}-target_rr`}
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.1"
+          value={targetRr}
+          onChange={(e) => setTargetRr(e.target.value)}
+          placeholder="2.0"
+          className="field max-w-32"
+        />
       </div>
 
       {!planned && (
@@ -400,13 +795,13 @@ export default function TradeForm({
             >
               {showExitTime ? "✓" : ""}
             </span>
-            <span className="spec-label-strong">Set exit time</span>
+            <span className="spec-label-strong">Set close time</span>
           </button>
 
           {showExitTime && (
             <div>
               <label htmlFor={`${uid}-exit_time`} className="spec-label mb-2 block">
-                Exit Time <span className="text-dim">/ local</span>
+                Close Time <span className="text-dim">/ local</span>
               </label>
               <input
                 type="datetime-local"
@@ -433,7 +828,7 @@ export default function TradeForm({
             className="field field-select"
           >
             <option value="">—</option>
-            {TIMEFRAMES.map((t) => (
+            {timeframeOptions.map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -452,7 +847,7 @@ export default function TradeForm({
             className="field field-select"
           >
             <option value="">—</option>
-            {SESSIONS.map((s) => (
+            {sessionOptions.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -471,7 +866,7 @@ export default function TradeForm({
             className="field field-select"
           >
             <option value="">—</option>
-            {SETUPS.map((s) => (
+            {setupOptions.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -626,15 +1021,46 @@ export default function TradeForm({
               spellCheck={false}
               list={symbolsListId}
               value={symbol}
-              onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+              onChange={(e) => setSymbolInput(e.target.value)}
+              onBlur={commitSymbol}
               placeholder="AAPL"
               className="field font-medium tracking-wide"
             />
             <datalist id={symbolsListId}>
-              {recentSymbols.map((sym) => (
+              {symbolSuggestions.map((sym) => (
                 <option key={sym} value={sym} />
               ))}
             </datalist>
+            {symbolSuggestions.length > 0 && (
+              <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto">
+                {symbolSuggestions.slice(0, 8).map((sym) => (
+                  <button
+                    key={sym}
+                    type="button"
+                    onClick={() => chooseSymbol(sym)}
+                    data-active={symbol === sym}
+                    className="chip shrink-0"
+                  >
+                    {sym}
+                  </button>
+                ))}
+              </div>
+            )}
+            {needsMarket && (
+              <p className="mt-2 font-data text-[11px] uppercase leading-relaxed tracking-[0.08em] text-loss">
+                {UNTRACKED_SYMBOL_MESSAGE}
+              </p>
+            )}
+            {aliasMatch && aliasMatch.symbol !== symbol && (
+              <p className="mt-2 text-[11px] leading-relaxed text-dim">
+                Saved as <span className="data">{aliasMatch.symbol}</span>
+              </p>
+            )}
+            {suggestedSymbol && (
+              <p className="mt-2 text-[11px] leading-relaxed text-dim">
+                Saved as <span className="data">{suggestedSymbol}</span>
+              </p>
+            )}
           </div>
 
           <div>
@@ -661,6 +1087,8 @@ export default function TradeForm({
           </div>
         </div>
 
+        {needsMarket && <div className="mt-4">{disambiguationFields}</div>}
+
         <div className="mt-4 grid grid-cols-2 gap-4 @4xl:grid-cols-3">
           <div>
             <label
@@ -676,6 +1104,8 @@ export default function TradeForm({
               required
               inputMode="decimal"
               step="0.00001"
+              value={entryPrice}
+              onChange={(e) => setEntryPrice(e.target.value)}
               placeholder="2650.00"
               className="field"
             />
@@ -687,7 +1117,7 @@ export default function TradeForm({
                 htmlFor={`${uid}-exit_price`}
                 className="spec-label mb-2 block"
               >
-                Exit <span className="text-dim">/ opt</span>
+                Final Close <span className="text-dim">/ opt</span>
               </label>
               <input
                 type="number"
@@ -701,38 +1131,131 @@ export default function TradeForm({
             </div>
           )}
 
-          <div className="col-span-2 @4xl:col-span-1">
+          <div>
             <label
-              htmlFor={`${uid}-lot_size`}
+              htmlFor={`${uid}-stop_loss_price`}
               className="spec-label mb-2 block"
             >
-              Size
+              Stop Loss
             </label>
             <input
               type="number"
-              id={`${uid}-lot_size`}
-              name="lot_size"
+              id={`${uid}-stop_loss_price`}
+              name="stop_loss_price"
               inputMode="decimal"
-              step="0.01"
-              min="0.01"
-              value={lotSize}
-              onChange={(e) => setLotSize(e.target.value)}
-              placeholder="1.0"
+              step="0.00001"
+              value={stopLossPrice}
+              onChange={(e) => setStopLossPrice(e.target.value)}
+              placeholder="—"
               className="field"
             />
-            <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto">
-              {LOT_PRESETS.map((preset) => (
+            {lossAtSl != null && (
+              <p className="mt-2 text-[11px] leading-relaxed text-dim">
+                ≈ {formatMoney(lossAtSl, baseCurrency)} at risk
+                {pctOfAccount(lossAtSl) ? ` · ${pctOfAccount(lossAtSl)}` : ""}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${uid}-take_profit_price`}
+              className="spec-label mb-2 block"
+            >
+              Take Profit
+            </label>
+            <input
+              type="number"
+              id={`${uid}-take_profit_price`}
+              name="take_profit_price"
+              inputMode="decimal"
+              step="0.00001"
+              value={takeProfitPrice}
+              onChange={(e) => setTakeProfitPrice(e.target.value)}
+              placeholder="—"
+              className="field"
+            />
+            {gainAtTp != null && (
+              <p className="mt-2 text-[11px] leading-relaxed text-dim">
+                ≈ {formatMoney(gainAtTp, baseCurrency)} reward
+                {rrAtTp != null ? ` · ${rrAtTp.toFixed(2)}R` : ""}
+                {pctOfAccount(gainAtTp) ? ` · ${pctOfAccount(gainAtTp)}` : ""}
+              </p>
+            )}
+          </div>
+
+          <div className="col-span-2 @4xl:col-span-1">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label htmlFor={`${uid}-risk`} className="spec-label block">
+                Risk
+              </label>
+              <div className="flex border border-hair">
                 <button
-                  key={preset}
                   type="button"
-                  onClick={() => setLotSize(preset)}
-                  data-active={lotSize === preset}
-                  className="chip shrink-0 active:scale-[0.97]"
+                  onClick={() => {
+                    setSizeMode("percent");
+                    setSizeAuto(true);
+                  }}
+                  data-active={sizeMode === "percent"}
+                  className="px-2 py-1 font-data text-[10px] uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
                 >
-                  {preset}
+                  %
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSizeMode("amount");
+                    setSizeAuto(true);
+                  }}
+                  data-active={sizeMode === "amount"}
+                  className="border-l border-hair px-2 py-1 font-data text-[10px] uppercase tracking-[0.14em] text-dim transition-colors data-[active=true]:bg-ink data-[active=true]:font-semibold data-[active=true]:text-page"
+                >
+                  {baseCurrency ?? "Amount"}
+                </button>
+              </div>
             </div>
+            <input
+              id={`${uid}-risk`}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={sizeMode === "percent" ? riskPercent : riskAmount}
+              onChange={(e) => {
+                if (sizeMode === "percent") setRiskPercent(e.target.value);
+                else setRiskAmount(e.target.value);
+                setSizeAuto(true);
+              }}
+              placeholder={sizeMode === "percent" ? "1.0" : "0.00"}
+              className="field"
+            />
+            {sizeMode === "percent" && (
+              <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto">
+                {RISK_PERCENT_PRESETS.map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => {
+                      setRiskPercent(String(pct));
+                      setSizeAuto(true);
+                    }}
+                    data-active={Number(riskPercent) === pct}
+                    className="chip shrink-0"
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-[11px] leading-relaxed text-dim">
+              {sizeMode === "percent"
+                ? riskMoney != null
+                  ? `≈ ${formatMoney(riskMoney, baseCurrency)}`
+                  : "Enter a balance and % to size"
+                : effectiveRiskPercent
+                  ? `≈ ${effectiveRiskPercent}%`
+                  : "Enter an amount to size"}
+            </p>
           </div>
 
           <div className="col-span-2 @4xl:col-span-3">
@@ -761,8 +1284,12 @@ export default function TradeForm({
           </div>
         )}
 
-        {riskPercent && (
-          <input type="hidden" name="risk_percent" value={riskPercent} />
+        {effectiveRiskPercent && (
+          <input
+            type="hidden"
+            name="risk_percent"
+            value={effectiveRiskPercent}
+          />
         )}
         {timeframe && (
           <input type="hidden" name="timeframe" value={timeframe} />
@@ -778,26 +1305,25 @@ export default function TradeForm({
             value={emotionalState}
           />
         )}
-        {stopLossPrice && (
-          <input type="hidden" name="stop_loss_price" value={stopLossPrice} />
-        )}
-        {takeProfitPrice && (
-          <input
-            type="hidden"
-            name="take_profit_price"
-            value={takeProfitPrice}
-          />
-        )}
+        {lotSize && <input type="hidden" name="lot_size" value={lotSize} />}
+        {targetRr && <input type="hidden" name="target_rr" value={targetRr} />}
         {chartUrl && (
           <input type="hidden" name="chart_url" value={chartUrl} />
         )}
         {tags && <input type="hidden" name="tags" value={tags} />}
         {notes && <input type="hidden" name="notes" value={notes} />}
+        {resolvedSymbol && (
+          <input type="hidden" name="resolved_symbol" value={resolvedSymbol} />
+        )}
+        {resolvedMarket && (
+          <input type="hidden" name="resolved_market" value={resolvedMarket} />
+        )}
 
         <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
           <button
             type="submit"
-            className="btn btn-primary min-h-12 flex-1 sm:flex-none sm:px-8"
+            disabled={!canSave}
+            className="btn btn-primary min-h-12 flex-1 sm:flex-none sm:px-8 disabled:opacity-40"
           >
             {planned ? "Save Plan" : "Save Trade"}
           </button>

@@ -1,12 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { Inter } from "next/font/google";
+import { Inter, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { THEME_COOKIE } from "@/lib/theme";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
+});
+
+// The logo register only: the `chrt` wordmark. Instrument Serif is a
+// single-weight (400) display face, so the UI stays Inter.
+const instrument = Instrument_Serif({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-instrument",
   display: "swap",
 });
 
@@ -42,7 +51,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       data-theme={isLight ? "paper" : undefined}
       style={{ colorScheme: isLight ? "light" : "dark" }}
-      className={`${isLight ? "" : "dark"} ${inter.variable}`}
+      className={`${isLight ? "" : "dark"} ${inter.variable} ${instrument.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />

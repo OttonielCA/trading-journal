@@ -1,10 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { Repeat } from "lucide-react";
 import type { Trade } from "@/lib/db";
 import { getTradeOutcome } from "@/lib/trade-status";
 import { formatTradeDateTimeLong } from "@/lib/dates";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useQuickLog } from "@/components/QuickLogController";
+import { tradePrefill } from "@/lib/personalization";
 import {
   Dialog,
   DialogContent,
@@ -98,13 +102,13 @@ function Body({ trade }: { trade: Trade }) {
         <div className="spec-label-strong mb-1">Details</div>
         <SpecRow label="Entry" value={`$${formatPrice(trade.entry_price)}`} />
         <SpecRow
-          label="Exit"
+          label="Close"
           value={trade.exit_price ? `$${formatPrice(trade.exit_price)}` : "—"}
         />
         <SpecRow label="Size" value={trade.lot_size ?? "—"} />
         <SpecRow label="Entry Time" value={formatTradeDateTimeLong(trade.entry_time)} />
         <SpecRow
-          label="Exit Time"
+          label="Close Time"
           value={
             trade.exit_time ? formatTradeDateTimeLong(trade.exit_time) : "—"
           }
@@ -115,13 +119,13 @@ function Body({ trade }: { trade: Trade }) {
         <div>
           <div className="spec-label-strong mb-1">Risk</div>
           <SpecRow
-            label="Stop"
+            label="Stop Loss"
             value={
               trade.stop_loss_price ? `$${formatPrice(trade.stop_loss_price)}` : "—"
             }
           />
           <SpecRow
-            label="Target"
+            label="Take Profit"
             value={
               trade.take_profit_price
                 ? `$${formatPrice(trade.take_profit_price)}`
@@ -186,19 +190,35 @@ function Actions({
   trade: Trade;
   onClose: () => void;
 }) {
+  const { openQuickLog } = useQuickLog();
+
   return (
-    <>
-      <Link
-        href={`/trades/${trade.id}`}
-        onClick={onClose}
-        className="btn btn-primary min-h-12 flex-1"
+    <div className="flex w-full flex-col gap-2.5">
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          openQuickLog(tradePrefill(trade));
+        }}
+        title="New trade · same setup · now"
+        className="btn btn-primary min-h-12 w-full"
       >
-        View full trade ↗
-      </Link>
-      <button type="button" onClick={onClose} className="btn min-h-12 flex-1">
-        Close
+        <Repeat className="h-4 w-4" strokeWidth={1.5} />
+        Log similar
       </button>
-    </>
+      <div className="flex gap-2.5">
+        <Link
+          href={`/history/${trade.id}`}
+          onClick={onClose}
+          className="btn min-h-12 flex-1"
+        >
+          View full trade ↗
+        </Link>
+        <button type="button" onClick={onClose} className="btn min-h-12 flex-1">
+          Close
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -212,35 +232,41 @@ export default function TradeQuickView({
   onOpenChange: (open: boolean) => void;
 }) {
   const isMobile = useIsMobile();
-  const outcome = trade ? getTradeOutcome(trade) : "open";
+  // Cache the last trade so the panel keeps its content through the close
+  // animation: the parent clears `trade` the instant `open` goes false, which
+  // would otherwise leave the drawer sliding away empty.
+  const [shownTrade, setShownTrade] = useState(trade);
+  if (trade && trade !== shownTrade) setShownTrade(trade);
+  const view = trade ?? shownTrade;
+  const outcome = view ? getTradeOutcome(view) : "open";
 
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
         <DrawerContent className="border-t border-hair bg-panel text-ink">
-          {trade && (
+          {view && (
             <>
               <DrawerHeader className="border-b border-hair px-5 py-4 text-left">
                 <span className={`stamp self-start ${outcomeClass(outcome)}`}>
                   {outcome === "break_even" ? "Break Even" : outcome}
                 </span>
                 <DrawerTitle className="display-md mt-1.5 text-lg text-ink">
-                  {trade.symbol}
+                  {view.symbol}
                   <span className="ml-2 font-data text-[11px] uppercase tracking-[0.14em] text-dim">
-                    {trade.direction}
+                    {view.direction}
                   </span>
                 </DrawerTitle>
                 <DrawerDescription className="sr-only">
-                  Trade summary for {trade.symbol}
+                  Trade summary for {view.symbol}
                 </DrawerDescription>
               </DrawerHeader>
 
               <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-                <Body trade={trade} />
+                <Body trade={view} />
               </div>
 
               <DrawerFooter className="flex-row gap-2.5 border-t border-hair px-5 py-4">
-                <Actions trade={trade} onClose={() => onOpenChange(false)} />
+                <Actions trade={view} onClose={() => onOpenChange(false)} />
               </DrawerFooter>
             </>
           )}
@@ -252,29 +278,29 @@ export default function TradeQuickView({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md gap-0 border border-hair bg-panel p-0 sm:max-w-md">
-        {trade && (
+        {view && (
           <>
             <DialogHeader className="border-b border-hair px-5 py-4 text-left">
               <DialogTitle className="display-md text-lg text-ink">
-                {trade.symbol}
+                {view.symbol}
                 <span className="ml-2 font-data text-[11px] uppercase tracking-[0.14em] text-dim">
-                  {trade.direction}
+                  {view.direction}
                 </span>
                 <span className={`stamp ml-2 ${outcomeClass(outcome)}`}>
                   {outcome === "break_even" ? "BE" : outcome}
                 </span>
               </DialogTitle>
               <DialogDescription className="sr-only">
-                Trade summary for {trade.symbol}
+                Trade summary for {view.symbol}
               </DialogDescription>
             </DialogHeader>
 
             <div className="max-h-[60vh] overflow-y-auto px-5 py-5">
-              <Body trade={trade} />
+              <Body trade={view} />
             </div>
 
             <div className="flex gap-2.5 border-t border-hair px-5 py-4">
-              <Actions trade={trade} onClose={() => onOpenChange(false)} />
+              <Actions trade={view} onClose={() => onOpenChange(false)} />
             </div>
           </>
         )}

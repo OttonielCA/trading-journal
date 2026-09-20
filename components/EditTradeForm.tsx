@@ -9,21 +9,33 @@ import {
   fromLocalDatetimeInput,
   toLocalDatetimeInput,
 } from "@/lib/dates";
+import { EMOTIONS, MARKETS, SESSIONS, SETUPS, TIMEFRAMES } from "@/lib/options";
+import {
+  BUILT_IN_SYMBOLS,
+  guessMarket,
+  isKnownInstrument,
+  resolveSymbolAlias,
+  suggestCanonicalSymbol,
+  symbolCandidates,
+  UNTRACKED_SYMBOL_MESSAGE,
+} from "@/lib/instruments";
+import { usePersonalization } from "@/components/TradePersonalization";
 
 interface EditTradeFormProps {
   trade: Trade;
 }
 
 const LOT_PRESETS = ["0.01", "0.1", "1.0", "5.0", "10.0"];
-const TIMEFRAMES = ["M5", "M15", "M30", "H1", "H4", "D1"];
-const SESSIONS = ["Asian", "London", "New York", "Overlap"];
-const SETUPS = ["Breakout", "Pullback", "Reversal", "Continuation", "Range"];
-const EMOTIONS = ["Calm", "Confident", "Anxious", "Fearful", "FOMO", "Revenge"];
 const STATUS_OPTIONS: { value: TradeStatus; label: string }[] = [
   { value: "planned", label: "Planned" },
   { value: "entered", label: "Entered" },
   { value: "not_entered", label: "No Entry" },
 ];
+
+/** Keeps a trade's stored value visible even if it's not in the option list. */
+function withCurrent(list: string[], current?: string | null): string[] {
+  return current && !list.includes(current) ? [current, ...list] : list;
+}
 
 function Field({
   label,
@@ -48,9 +60,93 @@ function Field({
 
 export default function EditTradeForm({ trade }: EditTradeFormProps) {
   const router = useRouter();
+  const personalization = usePersonalization();
+  const timeframeOptions = withCurrent(
+    personalization?.options.timeframes ?? TIMEFRAMES,
+    trade.timeframe
+  );
+  const sessionOptions = withCurrent(
+    personalization?.options.sessions ?? SESSIONS,
+    trade.session
+  );
+  const setupOptions = withCurrent(
+    personalization?.options.setups ?? SETUPS,
+    trade.setup_type
+  );
   const [direction, setDirection] = useState<"long" | "short">(
     trade.direction
   );
+  const [symbol, setSymbol] = useState(trade.symbol);
+  const [resolvedSymbol, setResolvedSymbol] = useState("");
+  const [resolvedMarket, setResolvedMarket] = useState("");
+  const symbolAliases = personalization?.symbolAliases ?? {};
+  // The trader's own symbols first, then the built-in table as fallback.
+  const ownSymbols = personalization?.options.symbols ?? [];
+  const aliasMatch = resolveSymbolAlias(symbol, symbolAliases);
+  const isServerKnown = (candidate: string) =>
+    isKnownInstrument(candidate, {
+      symbolSpecs: personalization?.symbolSpecs,
+      aliases: symbolAliases,
+    });
+  const candidates = symbol.trim()
+    ? symbolCandidates(symbol, ownSymbols, BUILT_IN_SYMBOLS)
+    : [];
+  // An exact instrument needs no mapping; an abbreviation of the trader's own
+  // symbols (or a built-in) resolves itself, else a market is required.
+  const knownSymbol = isKnownInstrument(symbol, {
+    symbolSpecs: personalization?.symbolSpecs,
+    aliases: symbolAliases,
+  });
+  const suggestedSymbol =
+    symbol.trim().length >= 2 && !aliasMatch && !knownSymbol
+      ? suggestCanonicalSymbol(
+          symbol,
+          ownSymbols,
+          BUILT_IN_SYMBOLS,
+          isServerKnown
+        )
+      : null;
+  const needsMarket =
+    symbol.trim().length >= 2 && !aliasMatch && !knownSymbol && !suggestedSymbol;
+  const disambiguationReady =
+    resolvedSymbol.trim().length > 0 && resolvedMarket.length > 0;
+  const canSave = !needsMarket || disambiguationReady;
+
+  /** The real symbol an input expands to (alias, known, or a unique stem). */
+  function canonicalSymbol(value: string): string {
+    const input = value.toUpperCase();
+    if (input.trim().length < 2) return input;
+    const alias = resolveSymbolAlias(input, symbolAliases);
+    if (alias) return alias.symbol;
+    if (isServerKnown(input)) return input;
+    return (
+      suggestCanonicalSymbol(input, ownSymbols, BUILT_IN_SYMBOLS, isServerKnown) ??
+      input
+    );
+  }
+
+  /** Records a full symbol and pre-fills the market guess unless already set. */
+  function applyFullSymbol(value: string) {
+    const canonical = value.toUpperCase();
+    setResolvedSymbol(canonical);
+    if (!resolvedMarket) {
+      const guess = guessMarket(canonical);
+      if (guess) setResolvedMarket(guess);
+    }
+  }
+
+  /** Prefix-chip tap: adopt a known match, or pre-fill it as a pending mapping. */
+  function chooseCandidate(candidate: string) {
+    if (isServerKnown(candidate)) {
+      setResolvedSymbol("");
+      setResolvedMarket("");
+      setSymbol(candidate);
+      return;
+    }
+    setSymbol(candidate);
+    setResolvedSymbol(candidate);
+    setResolvedMarket(guessMarket(candidate) ?? "");
+  }
   const [status, setStatus] = useState<TradeStatus>(trade.status ?? "entered");
   const [lotSize, setLotSize] = useState(
     trade.lot_size !== null && trade.lot_size !== undefined
@@ -75,6 +171,16 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
   }, [trade.entry_time, trade.exit_time]);
 
   async function handleSubmit(formData: FormData) {
+    // Expand a saved alias / unique abbreviation before the server sees it.
+    const rawSymbol = (formData.get("symbol") as string) || symbol;
+    const canonical = canonicalSymbol(rawSymbol);
+    if (canonical && canonical !== rawSymbol) formData.set("symbol", canonical);
+
+    if (needsMarket && !disambiguationReady) {
+      toast.error(UNTRACKED_SYMBOL_MESSAGE);
+      return;
+    }
+
     // Convert the local wall-clock fields to absolute Unix seconds here, where
     // the browser's timezone is known, so the server never has to guess.
     const nowUnix = Math.floor(Date.now() / 1000);
@@ -85,10 +191,16 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
     const exitUnix = showExitTime ? fromLocalDatetimeInput(exitTime) : null;
     formData.set("exit_time", exitUnix != null ? String(exitUnix) : "");
     formData.set("status", status);
+    if (resolvedSymbol) formData.set("resolved_symbol", resolvedSymbol);
+    if (resolvedMarket) formData.set("resolved_market", resolvedMarket);
 
-    await editTrade(trade.id!, formData);
+    const result = await editTrade(trade.id!, formData);
+    if (!result.ok) {
+      toast.error(result.error ?? "Couldn't update trade");
+      return;
+    }
     toast.success(`Trade #${trade.id} updated`);
-    router.push(`/trades/${trade.id}`);
+    router.push(`/history/${trade.id}`);
   }
 
   return (
@@ -104,10 +216,42 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               id="symbol"
               name="symbol"
               required
-              defaultValue={trade.symbol}
+              value={symbol}
+              onChange={(e) => {
+                setSymbol(e.target.value.toUpperCase());
+                setResolvedSymbol("");
+                setResolvedMarket("");
+              }}
+              onBlur={() => {
+                // A saved alias or abbreviation of the trader's own symbols
+                // defaults to its real symbol, without touching ambiguous stems.
+                const canonical = canonicalSymbol(symbol);
+                if (canonical && canonical !== symbol) {
+                  setResolvedSymbol("");
+                  setResolvedMarket("");
+                  setSymbol(canonical);
+                }
+              }}
               autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
               className="field font-medium tracking-wide"
             />
+            {needsMarket && (
+              <p className="mt-2 font-data text-[11px] uppercase leading-relaxed tracking-[0.08em] text-loss">
+                {UNTRACKED_SYMBOL_MESSAGE}
+              </p>
+            )}
+            {aliasMatch && aliasMatch.symbol !== symbol && (
+              <p className="mt-2 text-[11px] leading-relaxed text-dim">
+                Saved as <span className="data">{aliasMatch.symbol}</span>
+              </p>
+            )}
+            {suggestedSymbol && (
+              <p className="mt-2 text-[11px] leading-relaxed text-dim">
+                Saved as <span className="data">{suggestedSymbol}</span>
+              </p>
+            )}
           </Field>
 
           <div>
@@ -133,6 +277,59 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
             <input type="hidden" name="direction" value={direction} />
           </div>
         </div>
+
+        {needsMarket && (
+          <div className="border border-loss px-4 py-3">
+            <p className="font-data text-xs uppercase tracking-[0.1em] text-loss">
+              {UNTRACKED_SYMBOL_MESSAGE}
+            </p>
+            {candidates.length > 0 && (
+              <div className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto">
+                {candidates.map((candidate) => (
+                  <button
+                    key={candidate}
+                    type="button"
+                    onClick={() => chooseCandidate(candidate)}
+                    data-active={resolvedSymbol === candidate}
+                    className="chip shrink-0"
+                  >
+                    {candidate}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="mt-3 grid grid-cols-1 gap-4 @xl:grid-cols-2">
+              <Field label="Full symbol" htmlFor="resolved_symbol">
+                <input
+                  type="text"
+                  id="resolved_symbol"
+                  value={resolvedSymbol}
+                  onChange={(e) => applyFullSymbol(e.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  placeholder={candidates[0] ?? "XAUUSD"}
+                  className="field font-medium tracking-wide"
+                />
+              </Field>
+              <Field label="Market" htmlFor="resolved_market">
+                <select
+                  id="resolved_market"
+                  value={resolvedMarket}
+                  onChange={(e) => setResolvedMarket(e.target.value)}
+                  className="field field-select"
+                >
+                  <option value="">—</option>
+                  {MARKETS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="spec-label mb-2 block">Status</label>
@@ -178,11 +375,11 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               >
                 {showExitTime ? "✓" : ""}
               </span>
-              <span className="spec-label-strong">Set exit time</span>
+              <span className="spec-label-strong">Set close time</span>
             </button>
 
             {showExitTime && (
-              <Field label="Exit Date / Time" htmlFor="exit_time">
+              <Field label="Close Date / Time" htmlFor="exit_time">
                 <input
                   type="datetime-local"
                   id="exit_time"
@@ -209,7 +406,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
           </Field>
 
           {status === "entered" && (
-            <Field label="Exit Price" htmlFor="exit_price" optional>
+            <Field label="Final Close" htmlFor="exit_price" optional>
               <input
                 type="number"
                 id="exit_price"
@@ -296,7 +493,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               className="field field-select"
             >
               <option value="">—</option>
-              {TIMEFRAMES.map((t) => (
+              {timeframeOptions.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
@@ -312,7 +509,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               className="field field-select"
             >
               <option value="">—</option>
-              {SESSIONS.map((s) => (
+              {sessionOptions.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -328,7 +525,7 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
               className="field field-select"
             >
               <option value="">—</option>
-              {SETUPS.map((s) => (
+              {setupOptions.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -409,13 +606,14 @@ export default function EditTradeForm({ trade }: EditTradeFormProps) {
         <div className="flex gap-3 pt-2">
           <button
             type="submit"
-            className="btn btn-primary min-h-12 w-full sm:w-auto sm:px-8"
+            disabled={!canSave}
+            className="btn btn-primary min-h-12 w-full sm:w-auto sm:px-8 disabled:opacity-40"
           >
             Update Trade
           </button>
           <button
             type="button"
-            onClick={() => router.push(`/trades/${trade.id}`)}
+            onClick={() => router.push(`/history/${trade.id}`)}
             className="btn min-h-12 w-full sm:w-auto sm:px-8"
           >
             Cancel Edit

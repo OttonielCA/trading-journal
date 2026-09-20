@@ -46,7 +46,10 @@ export default function OpenPositions({
 
   function startClose(trade: Trade) {
     setClosingId(trade.id!);
-    setExitDraft("");
+    // Default to the take profit when one was set; otherwise leave it blank.
+    setExitDraft(
+      trade.take_profit_price != null ? String(trade.take_profit_price) : ""
+    );
     setWhenDraft(toLocalDatetimeInput(Math.floor(Date.now() / 1000)));
   }
 
@@ -96,7 +99,7 @@ export default function OpenPositions({
       </div>
       <div>
         <label htmlFor="exit" className="spec-label mb-2 block">
-          Exit Price
+          Close Price
         </label>
         <input
           id="exit"
@@ -112,7 +115,7 @@ export default function OpenPositions({
       </div>
       <div>
         <label htmlFor="exit-time" className="spec-label mb-2 block">
-          Exit Date / Time
+          Close Date / Time
         </label>
         <input
           id="exit-time"

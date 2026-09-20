@@ -5,13 +5,19 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ProfileMenu from "@/components/ProfileMenu";
+import { useQuickLog } from "@/components/QuickLogController";
 import { whenIdle } from "@/lib/idle";
 import { BarChart3, BookOpen, List, Plus } from "lucide-react";
 
-// The quick-log form is heavy and only matters after a tap, so keep it out of
-// the initial bundle.
+// The quick-log form and the log chooser are heavy and only matter after a
+// tap, so keep them out of the initial bundle.
 const loadQuickLogDrawer = () => import("@/components/QuickLogDrawer");
 const QuickLogDrawer = dynamic(loadQuickLogDrawer, {
+  ssr: false,
+});
+
+const loadLogChooserDrawer = () => import("@/components/LogChooserDrawer");
+const LogChooserDrawer = dynamic(loadLogChooserDrawer, {
   ssr: false,
 });
 
@@ -19,15 +25,36 @@ const itemBase =
   "relative flex min-h-[3.75rem] flex-col items-center justify-center gap-1 font-data text-[10px] uppercase tracking-[0.12em] transition-colors";
 
 export default function BottomNav() {
-  const [quickLogOpen, setQuickLogOpen] = useState(false);
-  // Stay mounted after the first open so the close transition can play out.
-  const [quickLogMounted, setQuickLogMounted] = useState(false);
+  const {
+    open: quickLogOpen,
+    mounted: quickLogMounted,
+    prefill,
+    openQuickLog,
+    setOpen: setQuickLogOpen,
+  } = useQuickLog();
   const pathname = usePathname();
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [chooserMounted, setChooserMounted] = useState(false);
 
-  // Warm the drawer chunk so the first tap animates immediately.
-  useEffect(() => whenIdle(() => void loadQuickLogDrawer()), []);
+  // Warm the drawer chunks so the first tap animates immediately.
+  useEffect(
+    () =>
+      whenIdle(() => {
+        void loadQuickLogDrawer();
+        void loadLogChooserDrawer();
+      }),
+    []
+  );
 
-  const tradesActive = pathname === "/trades" || pathname.startsWith("/trades/");
+  // The FAB asks which log to open; the chooser then drives quick-log or the
+  // recall form directly.
+  function openLogChooser() {
+    setChooserMounted(true);
+    setChooserOpen(true);
+  }
+
+  const historyActive =
+    pathname === "/history" || pathname.startsWith("/history/");
   const journalActive = pathname === "/";
   const analyticsActive =
     pathname === "/analytics" || pathname.startsWith("/analytics/");
@@ -58,24 +85,22 @@ export default function BottomNav() {
         </Link>
 
         <Link
-          href="/trades"
-          className={`${itemBase} ${tradesActive ? "text-ink" : "text-dim"}`}
+          href="/history"
+          className={`${itemBase} ${historyActive ? "text-ink" : "text-dim"}`}
         >
-          {tradesActive && (
+          {historyActive && (
             <span className="absolute inset-x-5 top-0 h-px bg-ink" aria-hidden />
           )}
           <List className="h-5 w-5" strokeWidth={1.5} />
-          Trades
+          History
         </Link>
 
         <button
           type="button"
-          onClick={() => {
-            setQuickLogOpen(true);
-            setQuickLogMounted(true);
-          }}
+          onClick={openLogChooser}
           className={`${itemBase} text-ink`}
-          aria-label="Log trade"
+          aria-label="Log"
+          aria-haspopup="dialog"
         >
           <span className="flex h-11 w-11 -translate-y-3 items-center justify-center rounded-full bg-ink text-page shadow-[0_6px_20px_rgba(0,0,0,0.45)] active:scale-95 transition-transform">
             <Plus className="h-5 w-5" strokeWidth={2.25} />
@@ -98,7 +123,19 @@ export default function BottomNav() {
       </div>
 
       {quickLogMounted && (
-        <QuickLogDrawer open={quickLogOpen} onOpenChange={setQuickLogOpen} />
+        <QuickLogDrawer
+          open={quickLogOpen}
+          onOpenChange={setQuickLogOpen}
+          prefill={prefill}
+        />
+      )}
+
+      {chooserMounted && (
+        <LogChooserDrawer
+          open={chooserOpen}
+          onOpenChange={setChooserOpen}
+          onPickTrade={() => openQuickLog()}
+        />
       )}
     </nav>
   );

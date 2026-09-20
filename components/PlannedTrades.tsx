@@ -176,7 +176,7 @@ export default function PlannedTrades({ trades }: PlannedTradesProps) {
                   Cancel
                 </button>
                 <Link
-                  href={`/trades/${trade.id}/edit`}
+                  href={`/history/${trade.id}/edit`}
                   className="btn min-h-10 w-full sm:w-auto sm:px-5"
                 >
                   Edit

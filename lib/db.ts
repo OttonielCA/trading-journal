@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { startOfDayInTimeZone } from "./dates";
+import type { FrequencyLists } from "./options";
 
 /**
  * Postgres (Supabase) connection, lazy-initialized so the app can still
@@ -12,7 +13,7 @@ import { startOfDayInTimeZone } from "./dates";
  */
 let _sql: postgres.Sql | null = null;
 
-function db(): postgres.Sql {
+export function db(): postgres.Sql {
   if (!_sql) {
     const url = process.env.POSTGRES_URL;
     if (!url) {
@@ -60,6 +61,8 @@ export interface Trade {
   emotional_state?: string | null;
   followed_plan?: number | null;
   risk_reward_ratio?: number | null;
+  /** Optional user-recorded target risk:reward (informational only). */
+  target_rr?: number | null;
   r_multiple?: number | null;
   pips?: number | null;
   chart_url?: string | null;
@@ -106,7 +109,7 @@ export async function createTrade(userId: string, trade: Trade) {
       lot_size, stop_loss_price, take_profit_price, risk_percent, risk_amount,
       entry_time, exit_time, notes, tags, pnl, timeframe, session,
       setup_type, emotional_state, followed_plan, risk_reward_ratio,
-      r_multiple, pips, chart_url
+      r_multiple, pips, chart_url, target_rr
     )
     VALUES (
       ${userId}, ${trade.symbol}, ${trade.direction}, ${trade.status ?? "entered"},
@@ -120,7 +123,8 @@ export async function createTrade(userId: string, trade: Trade) {
       ${trade.session ?? null}, ${trade.setup_type ?? null},
       ${trade.emotional_state ?? null}, ${trade.followed_plan ?? 1},
       ${trade.risk_reward_ratio ?? null}, ${trade.r_multiple ?? null},
-      ${trade.pips ?? null}, ${trade.chart_url ?? null}
+      ${trade.pips ?? null}, ${trade.chart_url ?? null},
+      ${trade.target_rr ?? null}
     )
     RETURNING id
   `;
@@ -197,6 +201,54 @@ export async function getRecentSymbols(userId: string, limit = 10) {
     LIMIT ${limit}
   `;
   return rows.map((row) => row.symbol);
+}
+
+/**
+ * The values a user logs most often, for ranking form option lists. One
+ * round-trip: four correlated subqueries each aggregate their own column by
+ * count. Returns empty arrays for a new account.
+ */
+export async function getFrequencyLists(
+  userId: string,
+  limit = 8
+): Promise<FrequencyLists> {
+  const [row] = await db()<
+    {
+      symbols: string[] | null;
+      setups: string[] | null;
+      timeframes: string[] | null;
+      sessions: string[] | null;
+    }[]
+  >`
+    SELECT
+      COALESCE((SELECT array_agg(v ORDER BY c DESC) FROM (
+        SELECT symbol AS v, COUNT(*) AS c FROM trades
+        WHERE user_id = ${userId} AND symbol <> ''
+        GROUP BY symbol ORDER BY c DESC LIMIT ${limit}
+      ) t), '{}'::text[]) AS symbols,
+      COALESCE((SELECT array_agg(v ORDER BY c DESC) FROM (
+        SELECT setup_type AS v, COUNT(*) AS c FROM trades
+        WHERE user_id = ${userId} AND setup_type IS NOT NULL AND setup_type <> ''
+        GROUP BY setup_type ORDER BY c DESC LIMIT ${limit}
+      ) t), '{}'::text[]) AS setups,
+      COALESCE((SELECT array_agg(v ORDER BY c DESC) FROM (
+        SELECT timeframe AS v, COUNT(*) AS c FROM trades
+        WHERE user_id = ${userId} AND timeframe IS NOT NULL AND timeframe <> ''
+        GROUP BY timeframe ORDER BY c DESC LIMIT ${limit}
+      ) t), '{}'::text[]) AS timeframes,
+      COALESCE((SELECT array_agg(v ORDER BY c DESC) FROM (
+        SELECT session AS v, COUNT(*) AS c FROM trades
+        WHERE user_id = ${userId} AND session IS NOT NULL AND session <> ''
+        GROUP BY session ORDER BY c DESC LIMIT ${limit}
+      ) t), '{}'::text[]) AS sessions
+  `;
+
+  return {
+    symbols: row?.symbols ?? [],
+    setups: row?.setups ?? [],
+    timeframes: row?.timeframes ?? [],
+    sessions: row?.sessions ?? [],
+  };
 }
 
 /** 1-based position of a trade within the user's journal, by entry time. */
@@ -536,6 +588,174 @@ export async function getStats(userId: string, days = 30) {
 /** Closed-trade stats for the current calendar day in the viewer's timezone. */
 export async function getTodayStats(userId: string, timeZone?: string) {
   return getStatsSince(userId, startOfDayInTimeZone(timeZone));
+}
+
+/**
+ * Closed-trade stats for one local calendar day (`"YYYY-MM-DD"`), bounded to
+ * that day in the viewer's timezone. Used by the recall editor when it opens a
+ * past day rather than today.
+ */
+export async function getDayStats(
+  userId: string,
+  day: string,
+  timeZone?: string
+) {
+  const noon = new Date(`${day}T12:00:00Z`);
+  if (!Number.isFinite(noon.getTime())) return getTodayStats(userId, timeZone);
+  const start = startOfDayInTimeZone(timeZone, noon);
+  const nextNoon = new Date(noon.getTime() + 24 * 60 * 60 * 1000);
+  const end = startOfDayInTimeZone(timeZone, nextNoon);
+
+  // Same buckets as getStatsSince so recall stats match the analytics view.
+  const [stats] = await db()`
+    SELECT
+      COUNT(*)::int AS total_trades,
+      COALESCE(SUM(CASE WHEN (r_multiple >= 0.5) OR (r_multiple IS NULL AND pnl > 0) THEN 1 ELSE 0 END), 0)::int AS winning_trades,
+      COALESCE(SUM(CASE WHEN (r_multiple < 0) OR (r_multiple IS NULL AND pnl < 0) THEN 1 ELSE 0 END), 0)::int AS losing_trades,
+      COALESCE(SUM(CASE WHEN (r_multiple >= 0 AND r_multiple < 0.5) OR (r_multiple IS NULL AND pnl = 0) THEN 1 ELSE 0 END), 0)::int AS break_even_trades,
+      COALESCE(SUM(CASE WHEN pnl > 0 THEN pnl ELSE 0 END), 0)::float8 AS total_wins,
+      COALESCE(SUM(CASE WHEN pnl < 0 THEN pnl ELSE 0 END), 0)::float8 AS total_losses,
+      COALESCE(AVG(CASE WHEN pnl > 0 THEN pnl END), 0)::float8 AS avg_win,
+      COALESCE(AVG(CASE WHEN pnl < 0 THEN pnl END), 0)::float8 AS avg_loss,
+      COALESCE(SUM(pnl), 0)::float8 AS total_pnl
+    FROM trades
+    WHERE user_id = ${userId}
+      AND entry_time >= ${start} AND entry_time < ${end}
+      AND pnl IS NOT NULL
+  `;
+
+  return stats as unknown as Awaited<ReturnType<typeof getStatsSince>>;
+}
+
+/**
+ * One day's end-of-day reflection. `day` is the trader's LOCAL calendar day as
+ * `"YYYY-MM-DD"` (see `localDayKey`), and is unique per user: saving a day
+ * edits its note in place rather than appending another.
+ */
+export interface DailyRecall {
+  id?: number;
+  user_id?: string;
+  /** Local calendar day, `"YYYY-MM-DD"`. */
+  day: string;
+  wins: string[];
+  mistakes: string[];
+  tomorrow?: string | null;
+  lesson?: string | null;
+  journal?: string | null;
+  emotion?: string | null;
+  /** Self-assessed execution quality, 1 (poor) .. 5 (clean). */
+  discipline_grade?: number | null;
+  created_at?: number;
+  updated_at?: number;
+}
+
+/** Columns the recall form may write. Omitted keys are left untouched. */
+export type DailyRecallPatch = Pick<
+  DailyRecall,
+  | "wins"
+  | "mistakes"
+  | "tomorrow"
+  | "lesson"
+  | "journal"
+  | "emotion"
+  | "discipline_grade"
+>;
+
+/** One day's recall, or undefined when the user hasn't journaled it yet. */
+export async function getDailyRecall(userId: string, day: string) {
+  const rows = await db()<DailyRecall[]>`
+    SELECT
+      id, user_id, to_char(day, 'YYYY-MM-DD') AS day,
+      wins, mistakes, tomorrow, lesson, journal, emotion,
+      discipline_grade, created_at, updated_at
+    FROM daily_recalls
+    WHERE user_id = ${userId} AND day = ${day}::date
+  `;
+  return rows[0] ?? undefined;
+}
+
+/**
+ * A page of the user's recalls, newest day first. `(day, id)` keeps the order
+ * total so offset paging can't skip or repeat rows at a tie. `day` is returned
+ * as `YYYY-MM-DD` text so the client never has to guess the driver's DATE form.
+ */
+export async function getDailyRecalls(
+  userId: string,
+  limit = 30,
+  offset = 0
+): Promise<DailyRecall[]> {
+  return await db()<DailyRecall[]>`
+    SELECT
+      id, user_id, to_char(day, 'YYYY-MM-DD') AS day,
+      wins, mistakes, tomorrow, lesson, journal, emotion,
+      discipline_grade, created_at, updated_at
+    FROM daily_recalls
+    WHERE user_id = ${userId}
+    ORDER BY day DESC, id DESC
+    LIMIT ${limit} OFFSET ${offset}
+  `;
+}
+
+/**
+ * Creates the day's recall or overwrites the existing one. The UNIQUE
+ * (user_id, day) constraint is what guarantees "one note per day"; array
+ * fields are replaced wholesale so clearing every win removes the row entry.
+ */
+export async function upsertDailyRecall(
+  userId: string,
+  day: string,
+  patch: DailyRecallPatch
+): Promise<void> {
+  const row = {
+    user_id: userId,
+    day,
+    wins: patch.wins,
+    mistakes: patch.mistakes,
+    tomorrow: patch.tomorrow ?? null,
+    lesson: patch.lesson ?? null,
+    journal: patch.journal ?? null,
+    emotion: patch.emotion ?? null,
+    discipline_grade: patch.discipline_grade ?? null,
+  };
+
+  await db()`
+    INSERT INTO daily_recalls ${db()(row)}
+    ON CONFLICT (user_id, day) DO UPDATE SET
+      wins = EXCLUDED.wins,
+      mistakes = EXCLUDED.mistakes,
+      tomorrow = EXCLUDED.tomorrow,
+      lesson = EXCLUDED.lesson,
+      journal = EXCLUDED.journal,
+      emotion = EXCLUDED.emotion,
+      discipline_grade = EXCLUDED.discipline_grade,
+      updated_at = EXTRACT(EPOCH FROM now())
+  `;
+}
+
+/** Deletes one day's recall. Scoped by user, so it only ever removes own rows. */
+export async function deleteDailyRecall(userId: string, day: string) {
+  await db()`
+    DELETE FROM daily_recalls
+    WHERE user_id = ${userId} AND day = ${day}::date
+  `;
+}
+
+/**
+ * The day keys the user has journaled since (and including) `sinceDay`, newest
+ * first. Used to derive the recall streak and cadence without loading every
+ * note's body.
+ */
+export async function getRecallDays(
+  userId: string,
+  sinceDay: string
+): Promise<string[]> {
+  const rows = await db()<{ day: string }[]>`
+    SELECT to_char(day, 'YYYY-MM-DD') AS day
+    FROM daily_recalls
+    WHERE user_id = ${userId} AND day >= ${sinceDay}::date
+    ORDER BY day DESC
+  `;
+  return rows.map((row) => row.day);
 }
 
 /**

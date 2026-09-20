@@ -4,12 +4,15 @@ import { useState } from "react";
 import type { Trade } from "@/lib/db";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, Repeat } from "lucide-react";
 import { getTradeOutcome, getTradeStage } from "@/lib/trade-status";
 import { formatTradeDateTime } from "@/lib/dates";
 import TradeTicket from "@/components/TradeTicket";
 import SwipeRow from "@/components/SwipeRow";
 import DeleteTradeDrawer from "@/components/DeleteTradeDrawer";
+import TradeQuickView from "@/components/analytics/TradeQuickView";
+import { useQuickLog } from "@/components/QuickLogController";
+import { tradePrefill } from "@/lib/personalization";
 import { formatPrice } from "@/components/analytics/format";
 
 interface TradeListProps {
@@ -42,8 +45,10 @@ export default function TradeList({
   onDeleted,
 }: TradeListProps) {
   const router = useRouter();
+  const { openQuickLog } = useQuickLog();
   const [openId, setOpenId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Trade | null>(null);
+  const [quickView, setQuickView] = useState<Trade | null>(null);
 
   if (trades.length === 0) {
     return (
@@ -61,7 +66,7 @@ export default function TradeList({
           <span className="spec-label-strong">Recent Trades</span>
           {showViewAllButton && (
             <Link
-              href="/trades"
+              href="/history"
               className="font-data text-[11px] uppercase tracking-[0.14em] text-dim transition-colors hover:text-ink"
             >
               View all →
@@ -79,7 +84,7 @@ export default function TradeList({
               ["Symbol", "text-left"],
               ["Dir", "text-left"],
               ["Entry", "text-right"],
-              ["Exit", "text-right"],
+              ["Close", "text-right"],
               ["Size", "text-right"],
               ["P&L", "text-right"],
               ["R", "text-right"],
@@ -101,7 +106,7 @@ export default function TradeList({
             return (
               <tr
                 key={trade.id}
-                onClick={() => router.push(`/trades/${trade.id}`)}
+                onClick={() => setQuickView(trade)}
                 className="cursor-pointer border-b border-hair transition-colors hover:bg-ink/5"
               >
                 <td className="py-3.5 font-data text-xs text-dim">{dateStr}</td>
@@ -163,7 +168,13 @@ export default function TradeList({
       {/* Mobile: trade tickets, swipe left to reveal edit/delete */}
       <div className="divide-y divide-hair border-y border-hair sm:hidden">
         {trades.map((trade) => {
-          const ticket = <TradeTicket trade={trade} timeZone={timeZone} />;
+          const ticket = (
+            <TradeTicket
+              trade={trade}
+              timeZone={timeZone}
+              onOpen={() => setQuickView(trade)}
+            />
+          );
 
           if (!swipeActions || trade.id == null) {
             return <div key={trade.id}>{ticket}</div>;
@@ -177,8 +188,21 @@ export default function TradeList({
               onOpenChange={(next) => setOpenId(next ? trade.id! : null)}
               actions={
                 <>
+                  <button
+                    type="button"
+                    tabIndex={isOpen ? 0 : -1}
+                    aria-label={`Log ${trade.symbol} again`}
+                    onClick={() => {
+                      setOpenId(null);
+                      openQuickLog(tradePrefill(trade));
+                    }}
+                    className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-hair bg-panel-2 font-data text-[10px] uppercase tracking-[0.12em] text-ink active:bg-ink/10"
+                  >
+                    <Repeat className="h-4 w-4" strokeWidth={1.5} />
+                    Again
+                  </button>
                   <Link
-                    href={`/trades/${trade.id}/edit`}
+                    href={`/history/${trade.id}/edit`}
                     tabIndex={isOpen ? 0 : -1}
                     aria-label={`Edit trade ${trade.symbol}`}
                     className="flex h-full flex-1 flex-col items-center justify-center gap-1 border-l border-hair bg-panel-2 font-data text-[10px] uppercase tracking-[0.12em] text-ink active:bg-ink/10"
@@ -207,6 +231,14 @@ export default function TradeList({
           );
         })}
       </div>
+
+      <TradeQuickView
+        trade={quickView ?? undefined}
+        open={quickView != null}
+        onOpenChange={(next) => {
+          if (!next) setQuickView(null);
+        }}
+      />
 
       <DeleteTradeDrawer
         open={deleteTarget != null}

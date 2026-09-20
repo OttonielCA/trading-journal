@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
   devIndicators: {
     position: "top-right",
   },
+  // The Trades page became History; keep old links, bookmarks and the
+  // installed PWA working by redirecting the whole subtree.
+  async redirects() {
+    return [
+      { source: "/trades", destination: "/history", permanent: true },
+      {
+        source: "/trades/:path*",
+        destination: "/history/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

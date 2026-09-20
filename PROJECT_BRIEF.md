@@ -638,9 +638,9 @@ on both tables, blocking the public Data API.
 | Route | Access | Purpose |
 | --- | --- | --- |
 | `/` | authenticated | Home: log form, 30-day stats, open positions, recent trades |
-| `/trades` | authenticated | Full history (100) + horizontal stats bar |
-| `/trades/[id]` | authenticated | Trade detail (banner, risk, context, timeline, journal, chart) |
-| `/trades/[id]/edit` | authenticated | Edit trade |
+| `/history` | authenticated | Trades / Recall tabs: full trade history + horizontal stats bar, and the recall history |
+| `/history/[id]` | authenticated | Trade detail (banner, risk, context, timeline, journal, chart) |
+| `/history/[id]/edit` | authenticated | Edit trade |
 | `/analytics` | authenticated | Analytics dashboard |
 | `/login`, `/signup` | public | Auth |
 | `/auth/callback` | public | Email-confirmation code exchange (route handler) |

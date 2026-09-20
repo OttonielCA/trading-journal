@@ -3,38 +3,18 @@
  * ingestion API and the close-at-market action. Pure functions only.
  */
 
-// Contract size (units per 1.0 standard lot) used for P&L math.
-const CONTRACT_SIZES: Record<string, number> = {
-  XAUUSD: 100,
-  XAGUSD: 5000,
-  EURUSD: 100000,
-  GBPUSD: 100000,
-  USDJPY: 100000,
-  USDCHF: 100000,
-  AUDUSD: 100000,
-  NZDUSD: 100000,
-  USDCAD: 100000,
-  USOIL: 1000,
-  BTCUSD: 1,
-  ETHUSD: 1,
-};
+import {
+  convertToAccount,
+  FX_RATES_TO_USD,
+  instrumentSpec,
+  quoteCurrency,
+  type InstrumentSpec,
+} from "./instruments";
 
 export function normalizeSymbol(symbol: string): string {
   const s = symbol.trim().toUpperCase();
   // Strip broker suffixes like "XAUUSD.a" / "EURUSD-ecn"
   return s.split(/[.\-^]/)[0] || s;
-}
-
-export function contractSize(symbol: string): number {
-  const s = normalizeSymbol(symbol);
-  if (CONTRACT_SIZES[s] !== undefined) return CONTRACT_SIZES[s];
-  // Heuristics for suffixed/unknown broker symbols
-  if (s.includes("XAU")) return 100;
-  if (s.includes("XAG")) return 5000;
-  if (s.includes("BTC")) return 1;
-  if (s.includes("ETH")) return 1;
-  if (/(OIL|WTI|BRENT)/.test(s)) return 1000;
-  return 100000;
 }
 
 export interface TradeMetricsInput {
@@ -56,16 +36,31 @@ export interface TradeMetrics {
 }
 
 export function computeMetrics(
-  t: TradeMetricsInput & { symbol?: string }
+  t: TradeMetricsInput & {
+    symbol?: string;
+    contractSize?: number;
+    /** Account base currency; money figures are converted into it. */
+    accountCurrency?: string | null;
+    /** Rates to convert the instrument's quote currency into the account's. */
+    rates?: Record<string, number>;
+  }
 ): TradeMetrics {
-  const size = t.symbol ? contractSize(t.symbol) : 100000;
+  const key = t.symbol ?? "";
+  const size = t.contractSize ?? instrumentSpec(key).contractSize;
+  // Results below come out in the instrument's quote currency; convert once.
+  const quote = quoteCurrency(key);
+  const rates = t.rates ?? FX_RATES_TO_USD;
+  const account = t.accountCurrency;
+  const toAccount = (value: number) =>
+    convertToAccount(value, quote, account, rates);
   const dir = t.direction === "long" ? 1 : -1;
 
   const pnl =
     t.exit_price != null && t.lot_size
-      ? (t.exit_price - t.entry_price) * dir * t.lot_size * size
+      ? toAccount((t.exit_price - t.entry_price) * dir * t.lot_size * size)
       : null;
 
+  // Unitless price movement — pips and R:R are ratios, never converted.
   const pips =
     t.exit_price != null ? (t.exit_price - t.entry_price) * dir : null;
 
@@ -79,7 +74,9 @@ export function computeMetrics(
   let risk_amount: number | null = null;
   if (t.stop_loss_price != null && t.lot_size) {
     const sl_distance = (t.entry_price - t.stop_loss_price) * dir;
-    risk_amount = Math.abs(sl_distance * t.lot_size * size);
+    risk_amount = toAccount(
+      Math.abs(sl_distance * t.lot_size * size)
+    );
   }
 
   // Classic R: profit divided by the money actually risked (stop distance ×
@@ -92,6 +89,65 @@ export function computeMetrics(
       : null;
 
   return { pnl, pips, risk_reward_ratio, risk_amount, r_multiple };
+}
+
+export interface RiskMoneyInput {
+  symbol: string;
+  direction: "long" | "short";
+  entry_price: number;
+  stop_loss_price: number;
+  /** Money to risk if the stop is hit, in the account's currency. */
+  riskMoney: number;
+  /** Account base currency; `riskMoney` is expressed in it. */
+  accountCurrency?: string | null;
+  /** Rates to convert the account currency into the instrument's quote. */
+  rates?: Record<string, number>;
+  /** Resolved instrument spec; falls back to the built-in table. */
+  spec?: InstrumentSpec;
+  /** Primary market, used only for the spec fallback. */
+  market?: string | null;
+}
+
+/**
+ * Position size that risks exactly `riskMoney` if the stop is hit:
+ * riskMoney ÷ (stop distance × contract size). `riskMoney` is in the account
+ * currency, so it is converted into the instrument's quote currency first
+ * (the unit the contract size is expressed in); without that, sizing on a
+ * non-account-quoted pair would be off by the FX rate. Lots are kept precise
+ * so the realized risk matches the target; a per-instrument lot step (when
+ * set) rounds down for brokers that require it. Returns null on invalid
+ * inputs (e.g. a stop on the wrong side of entry).
+ */
+export function lotsForRiskMoney(t: RiskMoneyInput): number | null {
+  const spec = t.spec ?? instrumentSpec(t.symbol, t.market);
+  const dir = t.direction === "long" ? 1 : -1;
+  const stopDistance = (t.entry_price - t.stop_loss_price) * dir;
+  if (!(stopDistance > 0) || !(t.riskMoney > 0)) return null;
+
+  const quote = quoteCurrency(t.symbol);
+  const rates = t.rates ?? FX_RATES_TO_USD;
+  // Account currency → quote currency, the inverse of the reporting direction.
+  const riskInQuote = convertToAccount(
+    t.riskMoney,
+    t.accountCurrency ?? quote,
+    quote,
+    rates
+  );
+
+  const valuePerLot = stopDistance * spec.contractSize;
+  if (!(valuePerLot > 0)) return null;
+
+  let lots = riskInQuote / valuePerLot;
+  if (!Number.isFinite(lots) || lots <= 0) return null;
+
+  if (spec.lotStep > 0) {
+    lots = Math.floor(lots / spec.lotStep) * spec.lotStep;
+  }
+  if (spec.minLot > 0 && lots < spec.minLot) lots = spec.minLot;
+
+  // Trim floating-point noise without changing the risk materially.
+  lots = Math.round(lots * 1e6) / 1e6;
+  return lots > 0 ? lots : null;
 }
 
 /** Approximate trading session derived from the time of day (UTC). */

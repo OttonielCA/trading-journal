@@ -14,13 +14,15 @@ function outcomeText(outcome: string): string {
       : "text-be";
 }
 
-/** Mobile trade row. Tapping opens the trade detail; swiping is handled by SwipeRow. */
+/** Mobile trade row. Tapping opens the quick look; swiping is handled by SwipeRow. */
 export default function TradeTicket({
   trade,
   timeZone,
+  onOpen,
 }: {
   trade: Trade;
   timeZone?: string;
+  onOpen?: () => void;
 }) {
   const router = useRouter();
   const outcome = getTradeOutcome(trade);
@@ -39,7 +41,7 @@ export default function TradeTicket({
 
   return (
     <div
-      onClick={() => router.push(`/trades/${trade.id}`)}
+      onClick={() => (onOpen ? onOpen() : router.push(`/history/${trade.id}`))}
       className="cursor-pointer px-1 py-4 transition-colors active:bg-ink/5"
     >
       <div className="flex items-start justify-between gap-3">
@@ -92,7 +94,7 @@ export default function TradeTicket({
 
       <div className="data mt-2 text-xs text-dim">
         Entry ${formatPrice(trade.entry_price)}
-        {trade.exit_price && ` · Exit $${formatPrice(trade.exit_price)}`}
+        {trade.exit_price && ` · Close $${formatPrice(trade.exit_price)}`}
         {trade.lot_size && ` · ${trade.lot_size} lot`}
       </div>
 

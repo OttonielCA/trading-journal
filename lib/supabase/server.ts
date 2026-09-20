@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseCookieOptions } from "@/lib/supabase/cookie-options";
@@ -27,11 +28,15 @@ export function createSupabaseServerClient() {
   );
 }
 
-/** Throws unless a signed-in Supabase user is present. Use in Server Actions. */
-export async function requireUser() {
+/**
+ * Throws unless a signed-in Supabase user is present. Use in Server Actions
+ * and Server Components. Wrapped in React `cache()` so a layout and its page
+ * (or several data helpers) share one auth round-trip per request.
+ */
+export const requireUser = cache(async () => {
   const {
     data: { user },
   } = await createSupabaseServerClient().auth.getUser();
   if (!user) throw new Error("Not authenticated");
   return user;
-}
+});

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { LogOut, Settings } from "lucide-react";
 import { getAccountProfile, signOut } from "@/app/(auth)/login/actions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDeferredOpen } from "@/hooks/use-deferred-open";
@@ -33,6 +34,7 @@ export default function ProfileMenuPanel({
   onOpenChange: (open: boolean) => void;
 }) {
   const [email, setEmail] = useState<string | null>(null);
+  const [name, setName] = useState<string | null>(null);
   const isMobile = useIsMobile();
   // Mount closed first so the lazy panel's enter animation plays on first tap.
   const panelOpen = useDeferredOpen(open);
@@ -42,7 +44,9 @@ export default function ProfileMenuPanel({
     let cancelled = false;
     getAccountProfile()
       .then((profile) => {
-        if (!cancelled) setEmail(profile.email);
+        if (cancelled) return;
+        setEmail(profile.email);
+        setName(profile.name);
       })
       .catch(() => {
         // Keep the placeholder; sign out still works.
@@ -59,12 +63,25 @@ export default function ProfileMenuPanel({
           aria-hidden
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink font-data text-sm uppercase text-page"
         >
-          {email ? email.charAt(0) : "·"}
+          {(name ?? email)?.charAt(0) ?? "·"}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm text-ink">{email ?? "Loading…"}</p>
-          <p className="spec-label mt-0.5">Signed in</p>
+          <p className="truncate text-sm text-ink">{name ?? email ?? "Loading…"}</p>
+          <p className="spec-label mt-0.5 truncate">
+            {name ? email : "Signed in"}
+          </p>
         </div>
+      </div>
+
+      <div className="border-t border-hair px-5 py-4">
+        <Link
+          href="/settings"
+          onClick={() => onOpenChange(false)}
+          className="btn min-h-12 w-full"
+        >
+          <Settings className="h-4 w-4" strokeWidth={1.5} />
+          Settings
+        </Link>
       </div>
 
       <form action={signOut} className="border-t border-hair px-5 py-4">
