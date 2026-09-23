@@ -237,9 +237,9 @@ html[data-standalone] {
   }
 
   /* Brand wordmark — the logo register, always lowercase. Instrument Serif
-     between hairline square brackets (see components/Wordmark.tsx). When chrt
-     appears in running text instead, use "Chrt" at the start of a sentence and
-     "chrt" elsewhere. */
+     between the font's [ ] glyphs (see components/Wordmark.tsx + Brackets.tsx).
+     When chrt appears in running text instead, use "Chrt" at the start of a
+     sentence and "chrt" elsewhere. */
   .wordmark {
     font-family: var(--font-brand);
     font-weight: 400;

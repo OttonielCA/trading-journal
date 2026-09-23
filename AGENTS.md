@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Brand: chrt
 
 - The name is **chrt** (lowercase; "chart" without the *a*). The logo/wordmark register is always lowercase — wordmark headings (`.wordmark`), app icons, and PWA/`<title>` names.
-- The **wordmark** is `chrt` in **Instrument Serif** between two hairline square brackets that rise above cap height. Render it with `components/Wordmark.tsx`; don't hand-roll the lockup. Its geometry lives there and in `scripts/brand-icons.mjs`.
+- The **wordmark** is `chrt` in **Instrument Serif** between the font's `[` and `]` glyphs (at 1.12em, `--dim`). Render it with `components/Wordmark.tsx`, and render any other bracketed heading (`[signup]`, …) with the shared `BracketText` from `components/Brackets.tsx` so every `[ ]` matches; don't hand-roll the brackets. The icon geometry is mirrored in `scripts/brand-icons.mjs`.
 - In running text, use `Chrt` at the start of a sentence and `chrt` otherwise.
 - Headers wrapped in the `[ ]` motif render lowercase, e.g. `[trades]`, `[analytics]`, `[chrt]`.
 - Type: **Inter** for everything — display, headings, body, labels, data and instrument symbols. The semantic slots `--font-sans`, `--font-heading`, `--font-display` and `--font-data` all resolve to Inter; numbers use tabular figures (`.data`). The single exception is the wordmark, which uses Instrument Serif via the `--font-brand` slot. Self-hosted via `next/font/google` in `app/layout.tsx`.

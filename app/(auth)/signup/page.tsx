@@ -2,6 +2,7 @@ import Link from "next/link";
 import { signUp } from "@/app/(auth)/login/actions";
 import SubmitButton from "@/components/SubmitButton";
 import PageTransition from "@/components/PageTransition";
+import { BracketText } from "@/components/Brackets";
 
 export default async function SignupPage({
   searchParams,
@@ -13,8 +14,8 @@ export default async function SignupPage({
   return (
     <PageTransition className="flex min-h-screen flex-col justify-center bg-page px-5 py-10 text-ink">
       <div className="mx-auto w-full max-w-md">
-        <h1 className="display-xl lowercase text-[15vw] leading-[0.85] sm:text-6xl">
-          <span className="text-dim">[</span>signup<span className="text-dim">]</span>
+        <h1 className="wordmark text-[15vw] leading-[0.85] sm:text-6xl">
+          <BracketText>signup</BracketText>
         </h1>
         <p className="mt-4 max-w-xs text-sm text-dim">
           We&apos;ll email you a confirmation link.
