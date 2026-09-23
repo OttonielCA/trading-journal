@@ -372,6 +372,19 @@ export default function TradeForm({
   }, [computedLots, sizeAuto]);
 
   useEffect(() => {
+    // Manual size: keep the risk basis correlated to the lots actually traded,
+    // so a hand-edited size never leaves a stale risk on the form. `lossAtSl`
+    // is stop distance × lots × contract size in the account currency.
+    if (sizeAuto || lossAtSl == null) return;
+    if (sizeMode === "amount") {
+      /* eslint-disable-next-line react-hooks/set-state-in-effect -- risk derived from manual lot size */
+      setRiskAmount(lossAtSl.toFixed(2));
+    } else if (balance != null && balance > 0) {
+      setRiskPercent(((lossAtSl / balance) * 100).toFixed(2));
+    }
+  }, [lossAtSl, sizeAuto, sizeMode, balance]);
+
+  useEffect(() => {
     // A previously saved abbreviation defaults to its real symbol, including
     // on mount (a remembered "XAU" becomes "XAUUSD") and right after the alias
     // is persisted and the profile context refreshes.
@@ -755,7 +768,9 @@ export default function TradeForm({
         <p className="mt-2 text-[11px] leading-relaxed text-dim">
           {sizeAuto && computedLots != null
             ? "Auto-calculated from your risk"
-            : "Manual"}
+            : !sizeAuto && lossAtSl != null
+              ? "Manual — risk follows size"
+              : "Manual"}
         </p>
         {estimatedSpec && symbol.trim() && (
           <p className="mt-1 text-[11px] leading-relaxed text-dim">
