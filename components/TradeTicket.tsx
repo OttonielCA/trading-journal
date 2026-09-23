@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import type { Trade } from "@/lib/db";
 import { getTradeOutcome, getTradeStage } from "@/lib/trade-status";
 import { formatTradeDateTime } from "@/lib/dates";
+import { usePersonalization } from "@/components/TradePersonalization";
+import { formatMoney } from "@/lib/money";
 import { formatPrice } from "@/components/analytics/format";
 
 function outcomeText(outcome: string): string {
@@ -25,6 +27,7 @@ export default function TradeTicket({
   onOpen?: () => void;
 }) {
   const router = useRouter();
+  const currency = usePersonalization()?.baseCurrency ?? null;
   const outcome = getTradeOutcome(trade);
   const stage = getTradeStage(trade);
   const dateStr = formatTradeDateTime(trade.entry_time, timeZone);
@@ -32,7 +35,7 @@ export default function TradeTicket({
   const pnl = trade.pnl;
   const pnlFormatted =
     pnl !== null && pnl !== undefined
-      ? `${pnl > 0 ? "+" : pnl < 0 ? "-" : ""}$${Math.abs(pnl).toFixed(2)}`
+      ? formatMoney(pnl, currency, { sign: true })
       : null;
 
   const contextChips = [trade.setup_type, trade.timeframe, trade.session].filter(

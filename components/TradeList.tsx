@@ -12,7 +12,9 @@ import SwipeRow from "@/components/SwipeRow";
 import DeleteTradeDrawer from "@/components/DeleteTradeDrawer";
 import TradeQuickView from "@/components/analytics/TradeQuickView";
 import { useQuickLog } from "@/components/QuickLogController";
+import { usePersonalization } from "@/components/TradePersonalization";
 import { tradePrefill } from "@/lib/personalization";
+import { formatMoney } from "@/lib/money";
 import { formatPrice } from "@/components/analytics/format";
 
 interface TradeListProps {
@@ -46,6 +48,7 @@ export default function TradeList({
 }: TradeListProps) {
   const router = useRouter();
   const { openQuickLog } = useQuickLog();
+  const currency = usePersonalization()?.baseCurrency ?? null;
   const [openId, setOpenId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Trade | null>(null);
   const [quickView, setQuickView] = useState<Trade | null>(null);
@@ -143,7 +146,7 @@ export default function TradeList({
                   )}`}
                 >
                   {trade.pnl !== null && trade.pnl !== undefined
-                    ? `${trade.pnl > 0 ? "+" : ""}$${trade.pnl.toFixed(2)}`
+                    ? formatMoney(trade.pnl, currency, { sign: true })
                     : "—"}
                 </td>
                 <td

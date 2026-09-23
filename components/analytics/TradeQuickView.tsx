@@ -8,6 +8,7 @@ import { getTradeOutcome } from "@/lib/trade-status";
 import { formatTradeDateTimeLong } from "@/lib/dates";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useQuickLog } from "@/components/QuickLogController";
+import { usePersonalization } from "@/components/TradePersonalization";
 import { tradePrefill } from "@/lib/personalization";
 import {
   Dialog,
@@ -57,6 +58,7 @@ function SpecRow({
 
 function Body({ trade }: { trade: Trade }) {
   const outcome = getTradeOutcome(trade);
+  const currency = usePersonalization()?.baseCurrency ?? null;
 
   const hasRisk =
     trade.stop_loss_price ||
@@ -81,7 +83,7 @@ function Body({ trade }: { trade: Trade }) {
               outcome
             )}`}
           >
-            {trade.pnl != null ? signedMoney(trade.pnl) : "—"}
+            {trade.pnl != null ? signedMoney(trade.pnl, currency) : "—"}
           </div>
         </div>
         <div className="px-3 py-3">

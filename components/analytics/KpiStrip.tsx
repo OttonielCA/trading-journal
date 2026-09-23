@@ -29,26 +29,44 @@ function Metric({
   );
 }
 
-export default function KpiStrip({ kpis }: { kpis: Kpis }) {
+export default function KpiStrip({
+  kpis,
+  currency,
+  balance,
+  range,
+}: {
+  kpis: Kpis;
+  currency?: string | null;
+  /** Live account balance, used for the return-on-balance sub-line. */
+  balance?: number | null;
+  /** Selected time range, shown on the Net P&L label to scope it. */
+  range?: string;
+}) {
+  const pnlSub =
+    balance != null && balance > 0
+      ? `${kpis.count} trades · ${pct(kpis.netPnl / balance)} of balance`
+      : `${kpis.count} trades`;
+
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       <Metric
-        label="Net P&L"
-        value={signedMoney(kpis.netPnl)}
+        label={range ? `Net P&L · ${range}` : "Net P&L"}
+        value={signedMoney(kpis.netPnl, currency)}
         className={pnlColor(kpis.netPnl)}
-        sub={`${kpis.count} trades`}
+        sub={pnlSub}
       />
       <Metric
         label="Expectancy"
-        value={signedMoney(kpis.expectancyUsd)}
+        value={signedMoney(kpis.expectancyUsd, currency)}
         className={pnlColor(kpis.expectancyUsd)}
         sub="per trade"
       />
       <Metric
         label="Profit Factor"
         value={formatFactor(kpis.profitFactor)}
-        sub={`${signedMoney(kpis.grossProfit)} / ${signedMoney(
-          kpis.grossLoss
+        sub={`${signedMoney(kpis.grossProfit, currency)} / ${signedMoney(
+          kpis.grossLoss,
+          currency
         )}`}
       />
       <Metric
@@ -64,9 +82,9 @@ export default function KpiStrip({ kpis }: { kpis: Kpis }) {
       />
       <Metric
         label="Best / Worst"
-        value={signedMoney(kpis.maxWin)}
+        value={signedMoney(kpis.maxWin, currency)}
         className="text-gain"
-        sub={signedMoney(kpis.maxLoss)}
+        sub={signedMoney(kpis.maxLoss, currency)}
       />
     </div>
   );

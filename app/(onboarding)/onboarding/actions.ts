@@ -9,6 +9,7 @@ import {
   type AccountType,
   type ExperienceLevel,
   type ProfilePatch,
+  type SizingBalance,
   type TradingStyle,
 } from "@/lib/profile";
 import {
@@ -16,6 +17,7 @@ import {
   EXPERIENCE_LEVELS,
   CURRENCIES,
   REFERRAL_SOURCES,
+  SIZING_BALANCE_OPTIONS,
   TRADING_STYLES,
 } from "@/lib/options";
 import { TOTAL_STEPS } from "./steps";
@@ -69,12 +71,22 @@ function buildPatch(step: number, formData: FormData): ProfilePatch {
         markets: list(formData, "markets"),
         symbols: list(formData, "symbols"),
       };
-    case 4:
+    case 4: {
+      const now = Math.floor(Date.now() / 1000);
       return {
         base_currency: pick<string>(text(formData, "base_currency"), [...CURRENCIES].map((value) => ({ value }))),
-        account_balance: number(formData, "account_balance"),
+        starting_balance: number(formData, "starting_balance"),
+        current_balance: number(formData, "current_balance"),
+        sizing_balance:
+          pick<SizingBalance>(
+            text(formData, "sizing_balance"),
+            SIZING_BALANCE_OPTIONS
+          ) ?? "current",
         default_risk_percent: number(formData, "default_risk_percent"),
+        balance_as_of: now,
+        balance_setup_completed_at: now,
       };
+    }
     case 5:
       return {
         trading_style: pick<TradingStyle>(text(formData, "trading_style"), TRADING_STYLES),
@@ -118,12 +130,20 @@ export async function saveOnboardingStep(formData: FormData) {
   const resume = formData.get("resume") === "1";
 
   if (step === 4) {
-    const balance = number(formData, "account_balance");
+    const starting = number(formData, "starting_balance");
+    const current = number(formData, "current_balance");
     const currency = text(formData, "base_currency");
-    if (skipped || balance == null || balance <= 0 || !currency) {
+    if (
+      skipped ||
+      starting == null ||
+      starting <= 0 ||
+      current == null ||
+      current <= 0 ||
+      !currency
+    ) {
       redirect(
         `/onboarding/4?error=${encodeURIComponent(
-          "Enter your account balance and base currency"
+          "Enter your original and current balance and a base currency"
         )}${resume ? "&resume=1" : ""}`
       );
     }

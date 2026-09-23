@@ -3,10 +3,12 @@ import type {
   ExperienceLevel,
   Profile,
   ProfileDefaults,
+  SizingBalance,
   TradingStyle,
 } from "./profile";
 import { buildFormOptions, type FormOptions, type FrequencyLists } from "./options";
 import { FX_RATES_TO_USD, type SymbolAliases, type SymbolSpecs } from "./instruments";
+import { liveBalance, sizingBase } from "./balance";
 import type { Trade } from "./db";
 
 /**
@@ -17,8 +19,15 @@ import type { Trade } from "./db";
 export interface Personalization {
   defaults: ProfileDefaults;
   options: FormOptions;
+  /** Balance risk-% sizing is calculated from (resolved live per preference). */
   accountBalance: number | null;
+  /** Live current balance: snapshot + realized P&L since the snapshot. */
+  currentBalance: number | null;
+  /** Original account capital. */
+  startingBalance: number | null;
   baseCurrency: string | null;
+  /** Which balance the trader wants position sizing to use. */
+  sizingBalance: SizingBalance;
   tradingStyle: TradingStyle | null;
   accountType: AccountType | null;
   experienceLevel: ExperienceLevel | null;
@@ -68,7 +77,8 @@ const ACCOUNT_TYPE_RISK: Record<AccountType, number> = {
 
 export function buildPersonalization(
   profile: Profile | null | undefined,
-  frequency: FrequencyLists = EMPTY_FREQUENCY
+  frequency: FrequencyLists = EMPTY_FREQUENCY,
+  pnlAfterSnapshot = 0
 ): Personalization {
   const styleTimeframe = profile?.trading_style
     ? STYLE_TIMEFRAME[profile.trading_style]
@@ -76,6 +86,14 @@ export function buildPersonalization(
   const fallbackRisk = profile?.account_type
     ? ACCOUNT_TYPE_RISK[profile.account_type]
     : null;
+
+  const startingBalance = profile?.starting_balance ?? null;
+  const currentBalance = liveBalance(
+    startingBalance,
+    profile?.current_balance ?? null,
+    pnlAfterSnapshot
+  );
+  const sizingBalance: SizingBalance = profile?.sizing_balance ?? "current";
 
   return {
     defaults: {
@@ -85,8 +103,11 @@ export function buildPersonalization(
       setup: profile?.setups?.[0] ?? null,
     },
     options: buildFormOptions(profile, frequency),
-    accountBalance: profile?.account_balance ?? null,
+    accountBalance: sizingBase(startingBalance, currentBalance, sizingBalance),
+    currentBalance,
+    startingBalance,
     baseCurrency: profile?.base_currency ?? null,
+    sizingBalance,
     tradingStyle: profile?.trading_style ?? null,
     accountType: profile?.account_type ?? null,
     experienceLevel: profile?.experience_level ?? null,

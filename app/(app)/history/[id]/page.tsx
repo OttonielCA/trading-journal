@@ -11,6 +11,8 @@ import TradeEventTimeline from "@/components/TradeEventTimeline";
 import TradeEventComposer from "@/components/TradeEventComposer";
 import PlannedTradeActions from "@/components/PlannedTradeActions";
 import { getTradeOutcome, getTradeStage, isTradeClosed } from "@/lib/trade-status";
+import { getProfile } from "@/lib/profile";
+import { formatMoney } from "@/lib/money";
 import { formatPrice } from "@/components/analytics/format";
 import {
   TZ_COOKIE,
@@ -80,6 +82,8 @@ export default async function TradeDetailPage({
   const timeZone = parseTimeZoneCookie(
     (await cookies()).get(TZ_COOKIE)?.value
   );
+  const profile = await getProfile(user.id);
+  const currency = profile?.base_currency ?? null;
   const outcome = getTradeOutcome(trade);
   const closed = isTradeClosed(trade);
   const stage = getTradeStage(trade);
@@ -138,7 +142,7 @@ export default async function TradeDetailPage({
                 )}`}
               >
                 {trade.pnl !== null && trade.pnl !== undefined
-                  ? `${trade.pnl > 0 ? "+" : ""}$${trade.pnl.toFixed(2)}`
+                  ? formatMoney(trade.pnl, currency, { sign: true })
                   : "—"}
               </div>
             </div>
@@ -261,7 +265,9 @@ export default async function TradeDetailPage({
                 <SpecRow
                   label="Risk Amount"
                   value={
-                    trade.risk_amount ? `$${trade.risk_amount.toFixed(2)}` : "—"
+                    trade.risk_amount
+                      ? formatMoney(trade.risk_amount, currency)
+                      : "—"
                   }
                 />
                 <SpecRow

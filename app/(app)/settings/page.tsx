@@ -53,7 +53,9 @@ export default async function SettingsPage() {
         <SettingsForm
           currencies={[...CURRENCIES]}
           baseCurrency={profile?.base_currency ?? ""}
-          accountBalance={profile?.account_balance ?? null}
+          startingBalance={profile?.starting_balance ?? null}
+          currentBalance={profile?.current_balance ?? null}
+          sizingBalance={profile?.sizing_balance ?? "current"}
           defaultRiskPercent={profile?.default_risk_percent ?? null}
           symbols={symbols}
           symbolSpecs={profile?.symbol_specs ?? {}}

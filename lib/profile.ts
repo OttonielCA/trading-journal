@@ -12,6 +12,8 @@ import type { SymbolAlias, SymbolAliases, SymbolSpecs } from "./instruments";
 export type ExperienceLevel = "new" | "lt_1y" | "1_3y" | "3_5y" | "5y_plus";
 export type AccountType = "retail" | "funded" | "demo";
 export type TradingStyle = "scalping" | "intraday" | "swing" | "position";
+/** Which balance risk-% position sizing is calculated from. */
+export type SizingBalance = "starting" | "current";
 
 export interface Profile {
   user_id: string;
@@ -19,7 +21,16 @@ export interface Profile {
   experience_level: ExperienceLevel | null;
   account_type: AccountType | null;
   base_currency: string | null;
-  account_balance: number | null;
+  /** Original account capital. */
+  starting_balance: number | null;
+  /** Account value as of `balance_as_of`; live balance adds later P&L. */
+  current_balance: number | null;
+  /** Unix seconds the current balance snapshot was taken. */
+  balance_as_of: number | null;
+  /** Which balance position sizing uses. */
+  sizing_balance: SizingBalance;
+  /** When the trader confirmed both balances; null = one-time dialog due. */
+  balance_setup_completed_at: number | null;
   default_risk_percent: number | null;
   trading_style: TradingStyle | null;
   markets: string[];
@@ -120,20 +131,58 @@ export async function completeOnboarding(
 
 export interface AccountSettings {
   base_currency: string;
-  account_balance: number;
-  default_risk_percent: number | null;
+  starting_balance: number;
+  current_balance: number;
+  sizing_balance: SizingBalance;
+  /** Omitted to leave the stored default risk untouched. */
+  default_risk_percent?: number | null;
 }
 
-/** Updates the account fields edited from Settings. */
+/**
+ * Updates the account fields edited from Settings or the one-time balance
+ * dialog. Saving re-anchors `balance_as_of` to now: the trader is asserting
+ * what the account is worth right now, so only later trades move the live
+ * balance. Stamps `balance_setup_completed_at` so the dialog stops appearing.
+ */
 export async function updateAccountSettings(
   userId: string,
   settings: AccountSettings
 ): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  if (settings.default_risk_percent === undefined) {
+    await db()`
+      UPDATE profiles
+      SET base_currency = ${settings.base_currency},
+          starting_balance = ${settings.starting_balance},
+          current_balance = ${settings.current_balance},
+          balance_as_of = ${now},
+          sizing_balance = ${settings.sizing_balance},
+          balance_setup_completed_at = COALESCE(balance_setup_completed_at, ${now}),
+          updated_at = EXTRACT(EPOCH FROM now())
+      WHERE user_id = ${userId}
+    `;
+    return;
+  }
   await db()`
     UPDATE profiles
     SET base_currency = ${settings.base_currency},
-        account_balance = ${settings.account_balance},
+        starting_balance = ${settings.starting_balance},
+        current_balance = ${settings.current_balance},
+        balance_as_of = ${now},
+        sizing_balance = ${settings.sizing_balance},
+        balance_setup_completed_at = COALESCE(balance_setup_completed_at, ${now}),
         default_risk_percent = ${settings.default_risk_percent},
+        updated_at = EXTRACT(EPOCH FROM now())
+    WHERE user_id = ${userId}
+  `;
+}
+
+/** Stamps the balance dialog as seen without touching the balances. */
+export async function markBalanceSetupSeen(userId: string): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  await db()`
+    UPDATE profiles
+    SET balance_setup_completed_at = COALESCE(balance_setup_completed_at, ${now}),
         updated_at = EXTRACT(EPOCH FROM now())
     WHERE user_id = ${userId}
   `;

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { EquityPoint } from "@/lib/analytics";
 import { formatTradeDateTime } from "@/lib/dates";
+import { currencySymbol } from "@/lib/money";
 import ChartTooltip from "./ChartTooltip";
 import Readout, { ReadoutItem } from "./Readout";
 import { formatR, pnlColor, signedMoney } from "./format";
@@ -12,12 +13,20 @@ const W = 1000;
 const H = 260;
 const PAD = 10;
 
-function axisMoney(n: number): string {
+function axisMoney(n: number, currency?: string | null): string {
   const sign = n < 0 ? "-" : "";
-  return `${sign}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
+  return `${sign}${currencySymbol(currency)}${Math.abs(
+    Math.round(n)
+  ).toLocaleString("en-US")}`;
 }
 
-export default function EquityCurve({ points }: { points: EquityPoint[] }) {
+export default function EquityCurve({
+  points,
+  currency,
+}: {
+  points: EquityPoint[];
+  currency?: string | null;
+}) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const plotRef = useRef<HTMLDivElement>(null);
@@ -30,12 +39,15 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
     );
   }
 
-  let min = 0;
-  let max = 0;
+  // The account equity the curve starts from (equity minus cumulative P&L).
+  const startEquity = points[0].equity - points[0].cumPnl;
+
+  let min = startEquity;
+  let max = startEquity;
   for (const p of points) {
-    if (p.cumPnl < min) min = p.cumPnl;
+    if (p.equity < min) min = p.equity;
+    if (p.equity > max) max = p.equity;
     if (p.peak > max) max = p.peak;
-    if (p.cumPnl > max) max = p.cumPnl;
   }
   const span = max - min || 1;
 
@@ -44,13 +56,13 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
   const y = (v: number) => PAD + (1 - (v - min) / span) * (H - 2 * PAD);
 
   const equity = points
-    .map((p, i) => `${x(i).toFixed(2)},${y(p.cumPnl).toFixed(2)}`)
+    .map((p, i) => `${x(i).toFixed(2)},${y(p.equity).toFixed(2)}`)
     .join(" ");
   const peak = points
     .map((p, i) => `${x(i).toFixed(2)},${y(p.peak).toFixed(2)}`)
     .join(" ");
-  const zeroY = y(0);
-  const area = `0,${zeroY.toFixed(2)} ${equity} ${W},${zeroY.toFixed(2)}`;
+  const baseY = y(startEquity);
+  const area = `0,${baseY.toFixed(2)} ${equity} ${W},${baseY.toFixed(2)}`;
 
   const activeIndex = pinned ?? hovered;
   const active = activeIndex != null ? points[activeIndex] : null;
@@ -83,19 +95,19 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
         {/* value axis */}
         <div className="relative h-56 w-14 shrink-0">
           <span className="spec-label absolute right-0 top-0 -translate-y-1/2 tabular-nums">
-            {axisMoney(max)}
+            {axisMoney(max, currency)}
           </span>
           <span
             className="spec-label absolute right-0 -translate-y-1/2 tabular-nums"
-            style={{ top: `${(y(0) / H) * 100}%` }}
+            style={{ top: `${(baseY / H) * 100}%` }}
           >
-            $0
+            {axisMoney(startEquity, currency)}
           </span>
           <span
             className="spec-label absolute right-0 -translate-y-1/2 tabular-nums"
             style={{ top: "100%" }}
           >
-            {axisMoney(min)}
+            {axisMoney(min, currency)}
           </span>
         </div>
 
@@ -113,13 +125,13 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
             preserveAspectRatio="none"
             className="pointer-events-none h-full w-full text-ink"
             role="img"
-            aria-label="Cumulative P&L equity curve"
+            aria-label="Account equity curve"
           >
             <line
               x1={0}
-              y1={zeroY}
+              y1={baseY}
               x2={W}
-              y2={zeroY}
+              y2={baseY}
               stroke="var(--hair-strong)"
               strokeWidth={1}
               strokeDasharray="3 3"
@@ -147,7 +159,7 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
                 <circle
                   key={i}
                   cx={x(i)}
-                  cy={y(p.cumPnl)}
+                  cy={y(p.equity)}
                   r={i === activeIndex ? 3.5 : 2}
                   fill="currentColor"
                   vectorEffect="non-scaling-stroke"
@@ -169,7 +181,7 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
           {active && (
             <ChartTooltip
               x={(x(activeIndex!) / W) * 100}
-              y={(y(active.cumPnl) / H) * 100}
+              y={(y(active.equity) / H) * 100}
             >
               <div className="mb-1 flex items-center gap-2">
                 <span className="font-semibold">
@@ -180,10 +192,13 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
               <div className="mb-1.5 text-page/60">
                 {formatTradeDateTime(active.ts)}
               </div>
-              <Row label="Trade P&L" value={signedMoney(active.pnl)} />
+              <Row label="Trade P&L" value={signedMoney(active.pnl, currency)} />
               <Row label="R" value={formatR(active.rMultiple)} />
-              <Row label="Equity" value={signedMoney(active.cumPnl)} />
-              <Row label="Drawdown" value={signedMoney(-active.drawdown)} />
+              <Row label="Equity" value={signedMoney(active.equity, currency)} />
+              <Row
+                label="Drawdown"
+                value={signedMoney(-active.drawdown, currency)}
+              />
             </ChartTooltip>
           )}
         </div>
@@ -211,18 +226,18 @@ export default function EquityCurve({ points }: { points: EquityPoint[] }) {
             />
             <ReadoutItem
               label="P&L"
-              value={signedMoney(active.pnl)}
+              value={signedMoney(active.pnl, currency)}
               className={pnlColor(active.pnl)}
             />
             <ReadoutItem label="R" value={formatR(active.rMultiple)} />
             <ReadoutItem
               label="Equity"
-              value={signedMoney(active.cumPnl)}
-              className={pnlColor(active.cumPnl)}
+              value={signedMoney(active.equity, currency)}
+              className={pnlColor(active.equity - startEquity)}
             />
             <ReadoutItem
               label="Drawdown"
-              value={signedMoney(-active.drawdown)}
+              value={signedMoney(-active.drawdown, currency)}
               className={active.drawdown > 0 ? "text-loss" : "text-dim"}
             />
           </div>

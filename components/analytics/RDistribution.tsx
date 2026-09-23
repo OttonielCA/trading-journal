@@ -27,7 +27,13 @@ function fmt(n: number): string {
   return String(Number(n.toFixed(2)));
 }
 
-export default function RDistribution({ buckets }: { buckets: RBucket[] }) {
+export default function RDistribution({
+  buckets,
+  currency,
+}: {
+  buckets: RBucket[];
+  currency?: string | null;
+}) {
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
 
@@ -125,7 +131,7 @@ export default function RDistribution({ buckets }: { buckets: RBucket[] }) {
                     <div>
                       {b.wins}W · {b.losses}L · {b.breakEven}BE
                     </div>
-                    <div>Net {signedMoney(b.netPnl)}</div>
+                    <div>Net {signedMoney(b.netPnl, currency)}</div>
                     <div>Avg {formatR(b.avgR)}</div>
                   </div>
                 </TooltipContent>
@@ -183,7 +189,7 @@ export default function RDistribution({ buckets }: { buckets: RBucket[] }) {
             />
             <ReadoutItem
               label="Net"
-              value={signedMoney(active.netPnl)}
+              value={signedMoney(active.netPnl, currency)}
               className={active.netPnl < 0 ? "text-loss" : "text-gain"}
             />
             <ReadoutItem label="Avg R" value={formatR(active.avgR)} />

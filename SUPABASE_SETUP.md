@@ -80,6 +80,21 @@ canonical symbol + market once; the mapping is remembered per user.
 2. The migration adds a `symbol_aliases JSONB` column to `profiles`. Until it
    runs, saving a disambiguated symbol will fail.
 
+## 3g. Split the account balance into original + current (upgrading an existing project)
+
+The journal now tracks an **original** balance and a **current** balance
+snapshot, adds the P&L of trades closed since the snapshot to show a live
+balance and return %, and lets the user choose which balance position sizing
+uses. On an existing project:
+
+1. **SQL Editor → New query** and run `scripts/migrations/0010_balance_split.sql`.
+2. The migration renames `profiles.account_balance` to `starting_balance`, adds
+   `current_balance`, `balance_as_of`, `sizing_balance` and
+   `balance_setup_completed_at`, and backfills existing rows.
+3. Existing accounts (whose `balance_setup_completed_at` is NULL) see a one-time
+   dialog to confirm their original and current balances. Until the migration
+   runs, account reads and writes will fail.
+
 ## 4. Fill in `.env.local`
 
 Copy `.env.example` to `.env.local`, then fill in three values:

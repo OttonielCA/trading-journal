@@ -74,6 +74,8 @@ export interface Kpis {
 export interface EquityPoint {
   ts: number;
   cumPnl: number;
+  /** Account equity: the curve's starting balance plus cumulative P&L. */
+  equity: number;
   peak: number;
   drawdown: number;
   index: number;
@@ -303,20 +305,30 @@ export function computeKpis(trades: Trade[]): Kpis {
   };
 }
 
-export function buildEquityCurve(trades: Trade[]): EquityPoint[] {
+/**
+ * Builds the account equity curve. `startEquity` is the balance the curve
+ * begins from (the live balance minus this period's P&L), so drawdown and peak
+ * are real account figures rather than P&L deltas from zero.
+ */
+export function buildEquityCurve(
+  trades: Trade[],
+  startEquity = 0
+): EquityPoint[] {
   const sorted = sortAsc(closedTrades(trades));
   const points: EquityPoint[] = [];
   let cum = 0;
-  let peak = 0;
+  let peak = startEquity;
   sorted.forEach((t, i) => {
     const pnl = t.pnl as number;
     cum += pnl;
-    if (cum > peak) peak = cum;
+    const equity = startEquity + cum;
+    if (equity > peak) peak = equity;
     points.push({
       ts: eventTime(t),
       cumPnl: cum,
+      equity,
       peak,
-      drawdown: peak - cum,
+      drawdown: peak - equity,
       index: i + 1,
       pnl,
       symbol: t.symbol,

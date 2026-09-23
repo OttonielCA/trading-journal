@@ -11,6 +11,7 @@ import {
   REFERRAL_SOURCES,
   SESSIONS,
   SETUPS,
+  SIZING_BALANCE_OPTIONS,
   SYMBOLS_BY_MARKET,
   TIMEFRAMES,
   TRADING_STYLES,
@@ -183,25 +184,56 @@ export default async function OnboardingStepPage({
                 </select>
               </div>
               <div>
-                <label htmlFor="account_balance" className="spec-label mb-2 block">
-                  Starting balance
+                <label
+                  htmlFor="starting_balance"
+                  className="spec-label mb-2 block"
+                >
+                  Original account balance
                 </label>
                 <input
-                  id="account_balance"
-                  name="account_balance"
+                  id="starting_balance"
+                  name="starting_balance"
                   type="number"
                   inputMode="decimal"
                   min="0"
                   step="any"
                   required
-                  defaultValue={profile?.account_balance ?? ""}
-                  placeholder="10000"
+                  defaultValue={profile?.starting_balance ?? ""}
+                  placeholder="100000"
+                  className="field"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="current_balance"
+                  className="spec-label mb-2 block"
+                >
+                  Current account balance
+                </label>
+                <input
+                  id="current_balance"
+                  name="current_balance"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  required
+                  defaultValue={profile?.current_balance ?? ""}
+                  placeholder="98000"
                   className="field"
                 />
                 <p className="mt-2 text-xs leading-relaxed text-dim">
-                  Stays in your journal. chrt uses it to size positions from your
-                  risk % — it is never shared.
+                  What your account is worth right now. Trades you log from here
+                  adjust it automatically.
                 </p>
+              </div>
+              <div>
+                <span className="spec-label mb-2 block">Size positions from</span>
+                <OptionChips
+                  name="sizing_balance"
+                  options={SIZING_BALANCE_OPTIONS}
+                  defaultValue={[profile?.sizing_balance ?? "current"]}
+                />
               </div>
               <div>
                 <label
@@ -225,6 +257,10 @@ export default async function OnboardingStepPage({
                   <span className="spec-label">%</span>
                 </div>
               </div>
+              <p className="text-xs leading-relaxed text-dim">
+                Your balances stay in your journal and are never shared. You can
+                change anything about your account later in Settings.
+              </p>
             </>
           )}
 
@@ -387,8 +423,12 @@ function Summary({ profile }: { profile: Profile | undefined }) {
       />
       <SummaryRow label="Currency" value={profile.base_currency ?? "—"} />
       <SummaryRow
-        label="Balance"
-        value={formatMoney(profile.account_balance)}
+        label="Original balance"
+        value={formatMoney(profile.starting_balance)}
+      />
+      <SummaryRow
+        label="Current balance"
+        value={formatMoney(profile.current_balance)}
       />
       <SummaryRow
         label="Risk / trade"

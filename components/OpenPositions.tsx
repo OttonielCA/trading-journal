@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import ManagePosition from "@/components/ManagePosition";
 import TimeInTrade from "@/components/TimeInTrade";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePersonalization } from "@/components/TradePersonalization";
+import { formatMoney } from "@/lib/money";
 import {
   Drawer,
   DrawerContent,
@@ -37,6 +39,7 @@ export default function OpenPositions({
 }: OpenPositionsProps) {
   const router = useRouter();
   const isMobile = useIsMobile();
+  const currency = usePersonalization()?.baseCurrency ?? null;
   const [closingId, setClosingId] = useState<number | null>(null);
   const [exitDraft, setExitDraft] = useState("");
   const [whenDraft, setWhenDraft] = useState("");
@@ -183,7 +186,9 @@ export default function OpenPositions({
                   <span>
                     Risk{" "}
                     <span className="text-ink">
-                      {riskAmount != null ? `$${riskAmount.toFixed(2)}` : riskPct}
+                      {riskAmount != null
+                        ? formatMoney(riskAmount, currency)
+                        : riskPct}
                     </span>
                     {riskAmount != null && riskPct && (
                       <span className="ml-1 text-dim/70">({riskPct})</span>

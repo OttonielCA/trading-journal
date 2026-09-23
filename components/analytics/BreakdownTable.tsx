@@ -1,7 +1,13 @@
 import type { GroupStat } from "@/lib/analytics";
 import { formatR, pnlColor, pct, signedMoney } from "./format";
 
-export default function BreakdownTable({ stats }: { stats: GroupStat[] }) {
+export default function BreakdownTable({
+  stats,
+  currency,
+}: {
+  stats: GroupStat[];
+  currency?: string | null;
+}) {
   if (stats.length === 0) {
     return (
       <p className="py-10 text-center text-sm text-dim">
@@ -44,10 +50,10 @@ export default function BreakdownTable({ stats }: { stats: GroupStat[] }) {
                   s.netPnl
                 )}`}
               >
-                {signedMoney(s.netPnl)}
+                {signedMoney(s.netPnl, currency)}
               </td>
               <td className={`data py-3 text-right ${pnlColor(s.expectancy)}`}>
-                {signedMoney(s.expectancy)}
+                {signedMoney(s.expectancy, currency)}
               </td>
               <td className={`data py-3 text-right ${pnlColor(s.avgR)}`}>
                 {formatR(s.avgR)}

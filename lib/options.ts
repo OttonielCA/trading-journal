@@ -62,6 +62,12 @@ export const CURRENCIES = [
   "NZD",
 ] as const;
 
+/** Which balance position-sizing risk % is calculated from. */
+export const SIZING_BALANCE_OPTIONS: Option[] = [
+  { value: "current", label: "Current balance" },
+  { value: "starting", label: "Original balance" },
+];
+
 export const GOALS: Option[] = [
   { value: "journal_consistently", label: "Journal consistently" },
   { value: "see_numbers", label: "See my numbers" },

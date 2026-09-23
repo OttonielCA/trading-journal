@@ -1,5 +1,7 @@
 import { Progress } from "@/components/ui/progress";
 import StatsReel, { type StatMetric } from "@/components/StatsReel";
+import { accountPnl, accountReturnPct } from "@/lib/balance";
+import { formatMoney } from "@/lib/money";
 
 interface Stats {
   total_trades: number;
@@ -17,11 +19,14 @@ interface StatsBarProps {
   stats: Stats;
   today?: Stats | null;
   mode?: "summary" | "horizontal";
+  currency?: string | null;
+  /** Live current balance (snapshot + P&L settled since). */
+  currentBalance?: number | null;
+  startingBalance?: number | null;
 }
 
-function money(n: number): string {
-  const sign = n > 0 ? "+" : n < 0 ? "-" : "";
-  return `${sign}$${Math.abs(n).toFixed(2)}`;
+function money(n: number, currency?: string | null): string {
+  return formatMoney(n, currency, { sign: true });
 }
 
 function pnlClass(n: number): string {
@@ -49,6 +54,9 @@ export default function StatsBar({
   stats,
   today,
   mode = "summary",
+  currency,
+  currentBalance = null,
+  startingBalance = null,
 }: StatsBarProps) {
   const totalPnl = stats.total_pnl ?? 0;
   const totalWins = stats.total_wins ?? 0;
@@ -63,19 +71,28 @@ export default function StatsBar({
 
   const avgWinValue = stats.avg_win ?? 0;
   const avgLossValue = Math.abs(stats.avg_loss ?? 0);
-  const avgWin = avgWinValue.toFixed(2);
-  const avgLossAbs = avgLossValue.toFixed(2);
 
   const profitFactor = totalLosses < 0 ? totalWins / Math.abs(totalLosses) : null;
   const expectancy = stats.total_trades > 0 ? totalPnl / stats.total_trades : 0;
   const payoff = avgLossValue > 0 ? avgWinValue / avgLossValue : null;
+  const returnPct = accountReturnPct(startingBalance, currentBalance);
+  // The hero is the account's total P&L since the original balance, so it
+  // agrees with the account return; the journal's window P&L is shown as a
+  // clearly-labeled 30D row instead.
+  const account = accountPnl(startingBalance, currentBalance);
+  const heroPnl = account ?? totalPnl;
+  const heroReturnPct =
+    returnPct ??
+    (currentBalance != null && currentBalance > 0
+      ? totalPnl / currentBalance
+      : null);
 
   if (mode === "horizontal") {
     const metrics: StatMetric[] = [
       {
         key: "total-pnl",
-        label: "Total P&L",
-        value: money(totalPnl),
+        label: "30D P&L",
+        value: money(totalPnl, currency),
         valueClass: pnlClass(totalPnl),
       },
       {
@@ -87,13 +104,13 @@ export default function StatsBar({
       {
         key: "avg-win",
         label: "Avg Win",
-        value: `$${avgWin}`,
+        value: formatMoney(avgWinValue, currency),
         valueClass: "text-gain",
       },
       {
         key: "avg-loss",
         label: "Avg Loss",
-        value: `-$${avgLossAbs}`,
+        value: formatMoney(-avgLossValue, currency),
         valueClass: "text-loss",
       },
     ];
@@ -141,7 +158,7 @@ export default function StatsBar({
     <div className="reg-marks flex h-full flex-col border border-hair bg-panel p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between border-b border-hair pb-3">
         <span className="spec-label-strong">Performance</span>
-        <span className="spec-label">30D</span>
+        <span className="spec-label">Account</span>
       </div>
 
       {today && todayTrades > 0 && (
@@ -149,7 +166,7 @@ export default function StatsBar({
           <span className="spec-label">Today</span>
           <span className="flex items-baseline gap-2">
             <span className={`data text-base font-semibold ${pnlClass(todayPnl)}`}>
-              {money(todayPnl)}
+              {money(todayPnl, currency)}
             </span>
             <span className="font-data text-[10px] text-dim">
               {todayTrades} trade{todayTrades > 1 ? "s" : ""}
@@ -158,19 +175,36 @@ export default function StatsBar({
         </div>
       )}
 
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="spec-label">Total P&L</span>
-        <span
-          className={`data text-4xl font-semibold tracking-tight ${pnlClass(
-            totalPnl
-          )}`}
-        >
-          {money(totalPnl)}
-        </span>
+      <div className="min-w-0">
+        <span className="spec-label block">Total P&L</span>
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            className={`data text-4xl font-semibold tracking-tight ${pnlClass(
+              heroPnl
+            )}`}
+          >
+            {money(heroPnl, currency)}
+          </span>
+          {heroReturnPct != null && (
+            <span className={`data text-sm ${pnlClass(heroPnl)}`}>
+              {heroReturnPct > 0 ? "+" : ""}
+              {(heroReturnPct * 100).toFixed(1)}%
+            </span>
+          )}
+        </div>
+        {currentBalance != null && (
+          <div className="mt-2 flex items-baseline justify-between gap-3">
+            <span className="spec-label">Current Balance</span>
+            <span className="data text-sm font-semibold text-ink">
+              {formatMoney(currentBalance, currency)}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between">
+        <span className="spec-label">30D</span>
+        <div className="mb-2 mt-2 flex items-center justify-between">
           <span className="spec-label">Win Rate</span>
           <span className="data text-xs text-ink">{winRateLabel}%</span>
         </div>
@@ -179,13 +213,22 @@ export default function StatsBar({
 
       <div className="mt-auto space-y-2.5 border-t border-hair pt-4">
         <StatRow
+          label="30D P&L"
+          value={money(totalPnl, currency)}
+          valueClass={pnlClass(totalPnl)}
+        />
+        <StatRow
           label="Trades"
           value={`${stats.winning_trades}W · ${stats.losing_trades}L · ${breakEvenTrades}BE`}
         />
-        <StatRow label="Avg Win" value={`$${avgWin}`} valueClass="text-gain" />
+        <StatRow
+          label="Avg Win"
+          value={formatMoney(avgWinValue, currency)}
+          valueClass="text-gain"
+        />
         <StatRow
           label="Avg Loss"
-          value={`-$${avgLossAbs}`}
+          value={formatMoney(-avgLossValue, currency)}
           valueClass="text-loss"
         />
 
@@ -196,7 +239,7 @@ export default function StatsBar({
           />
           <StatRow
             label="Expectancy"
-            value={money(expectancy)}
+            value={money(expectancy, currency)}
             valueClass={pnlClass(expectancy)}
           />
           <StatRow

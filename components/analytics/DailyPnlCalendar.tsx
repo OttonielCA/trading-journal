@@ -117,9 +117,11 @@ function CarouselToolbar({
 export default function DailyPnlCalendar({
   cells,
   tradesById,
+  currency,
 }: {
   cells: DayCell[];
   tradesById: Map<number, Trade>;
+  currency?: string | null;
 }) {
   const today = useMemo(() => {
     const d = new Date();
@@ -239,7 +241,7 @@ export default function DailyPnlCalendar({
               cell.pnl < 0 ? "text-loss" : "text-ink"
             }`}
           >
-            {compactMoney(cell.pnl)}
+            {compactMoney(cell.pnl, currency)}
           </span>
           <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/10">
             <span
@@ -254,7 +256,7 @@ export default function DailyPnlCalendar({
               {formatDayWeekday(date)} · {formatDayLabel(date)}
             </div>
             <div>
-              Net {signedMoney(cell.pnl)} · {cell.count} trade
+              Net {signedMoney(cell.pnl, currency)} · {cell.count} trade
               {cell.count === 1 ? "" : "s"}
             </div>
           </div>
@@ -292,7 +294,7 @@ export default function DailyPnlCalendar({
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Summary
           label="Net P&L"
-          value={signedMoney(total)}
+          value={signedMoney(total, currency)}
           className={pnlColor(total)}
         />
         <Summary label="Green Days" value={`${green}`} sub={`${red} red`} />
@@ -303,18 +305,18 @@ export default function DailyPnlCalendar({
         />
         <Summary
           label="Avg Day"
-          value={signedMoney(total / Math.max(1, cells.length))}
+          value={signedMoney(total / Math.max(1, cells.length), currency)}
           className={pnlColor(total)}
         />
         <Summary
           label="Best Day"
-          value={signedMoney(best.pnl)}
+          value={signedMoney(best.pnl, currency)}
           sub={formatDayLabel(best.date)}
           className="text-gain"
         />
         <Summary
           label="Worst Day"
-          value={signedMoney(worst.pnl)}
+          value={signedMoney(worst.pnl, currency)}
           sub={formatDayLabel(worst.date)}
           className="text-loss"
         />
@@ -371,7 +373,7 @@ export default function DailyPnlCalendar({
               />
               <ReadoutItem
                 label="Net"
-                value={signedMoney(active.pnl)}
+                value={signedMoney(active.pnl, currency)}
                 className={pnlColor(active.pnl)}
               />
               <ReadoutItem label="Trades" value={`${active.count}`} />
@@ -395,7 +397,7 @@ export default function DailyPnlCalendar({
                     </span>
                     <span className="flex shrink-0 items-center gap-4">
                       <span className={`data text-xs ${pnlColor(t.pnl)}`}>
-                        {signedMoney(t.pnl)}
+                        {signedMoney(t.pnl, currency)}
                       </span>
                       <span className="data text-xs text-dim">
                         {formatR(t.rMultiple)}

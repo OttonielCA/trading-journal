@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
-import { getTrades, getStats, getTodayStats, getRecentSymbols, getOpenTrades, getPlannedTrades, getEventCounts, getDailyRecall } from "@/lib/db";
+import { getTrades, getStats, getTodayStats, getRecentSymbols, getOpenTrades, getPlannedTrades, getEventCounts, getDailyRecall, getPnlAfter } from "@/lib/db";
+import { getProfile } from "@/lib/profile";
+import { liveBalance } from "@/lib/balance";
 import { requireUser } from "@/lib/supabase/server";
 import { TZ_COOKIE, parseTimeZoneCookie, todayDayKey } from "@/lib/dates";
 import TradeForm from "@/components/TradeForm";
@@ -19,7 +21,7 @@ export default async function Home() {
   );
   // One round-trip's worth of latency: postgres.js pools, so these run
   // concurrently instead of stacking five sequential awaits.
-  const [trades, stats, today, recentSymbols, openTrades, plannedTrades, todayRecall] =
+  const [trades, stats, today, recentSymbols, openTrades, plannedTrades, todayRecall, profile] =
     await Promise.all([
       getTrades(user.id, 5),
       getStats(user.id, 30),
@@ -28,10 +30,21 @@ export default async function Home() {
       getOpenTrades(user.id),
       getPlannedTrades(user.id),
       getDailyRecall(user.id, todayDayKey(timeZone)),
+      getProfile(user.id),
     ]);
   const eventCounts = await getEventCounts(
     user.id,
     openTrades.map((t) => t.id!).filter((id) => id != null)
+  );
+  // Live account balance: the saved current balance plus P&L settled after it.
+  const pnlAfter =
+    profile?.balance_as_of != null
+      ? await getPnlAfter(user.id, profile.balance_as_of)
+      : 0;
+  const currentBalance = liveBalance(
+    profile?.starting_balance ?? null,
+    profile?.current_balance ?? null,
+    pnlAfter
   );
   // Nudge only once the day has trades and no recall has been written yet.
   const showRecallNudge = today.total_trades > 0 && !todayRecall;
@@ -43,7 +56,14 @@ export default async function Home() {
           <TradeForm recentSymbols={recentSymbols} timeZone={timeZone} />
           <div className="flex flex-col gap-6">
             <div className="flex-1">
-              <StatsBar stats={stats} today={today} mode="summary" />
+              <StatsBar
+                stats={stats}
+                today={today}
+                mode="summary"
+                currency={profile?.base_currency ?? null}
+                currentBalance={currentBalance}
+                startingBalance={profile?.starting_balance ?? null}
+              />
             </div>
             <RecallButton
               hasTodayRecall={todayRecall != null}

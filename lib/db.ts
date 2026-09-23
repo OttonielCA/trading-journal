@@ -585,6 +585,25 @@ export async function getStats(userId: string, days = 30) {
   return getStatsSince(userId, cutoff);
 }
 
+/**
+ * Realized P&L of closed trades that settled after `asOf` (unix seconds). Used
+ * to turn a saved current balance snapshot into the live account balance: the
+ * snapshot plus this value. Mirrors `lib/balance.pnlAfter`.
+ */
+export async function getPnlAfter(
+  userId: string,
+  asOf: number
+): Promise<number> {
+  const [row] = await db()`
+    SELECT COALESCE(SUM(pnl), 0)::float8 AS pnl
+    FROM trades
+    WHERE user_id = ${userId}
+      AND pnl IS NOT NULL
+      AND COALESCE(exit_time, entry_time) > ${asOf}
+  `;
+  return (row?.pnl as number | undefined) ?? 0;
+}
+
 /** Closed-trade stats for the current calendar day in the viewer's timezone. */
 export async function getTodayStats(userId: string, timeZone?: string) {
   return getStatsSince(userId, startOfDayInTimeZone(timeZone));

@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import TimeInTrade from "@/components/TimeInTrade";
 import DeleteTradeDrawer from "@/components/DeleteTradeDrawer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePersonalization } from "@/components/TradePersonalization";
+import { formatMoney } from "@/lib/money";
 import {
   Drawer,
   DrawerContent,
@@ -37,6 +39,7 @@ interface PlannedTradesProps {
 export default function PlannedTrades({ trades }: PlannedTradesProps) {
   const router = useRouter();
   const isMobile = useIsMobile();
+  const currency = usePersonalization()?.baseCurrency ?? null;
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Trade | null>(null);
   const [enteringId, setEnteringId] = useState<number | null>(null);
@@ -152,7 +155,7 @@ export default function PlannedTrades({ trades }: PlannedTradesProps) {
                     Risk{" "}
                     <span className="text-ink">
                       {riskAmount != null
-                        ? `$${riskAmount.toFixed(2)}`
+                        ? formatMoney(riskAmount, currency)
                         : riskPct}
                     </span>
                   </span>

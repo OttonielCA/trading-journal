@@ -9,18 +9,24 @@ import {
   updateSymbolSpecs,
 } from "@/app/profile-actions";
 import { instrumentSpec, type SymbolSpecs } from "@/lib/instruments";
+import { SIZING_BALANCE_OPTIONS } from "@/lib/options";
+import type { SizingBalance } from "@/lib/profile";
 
 export default function SettingsForm({
   currencies,
   baseCurrency,
-  accountBalance,
+  startingBalance,
+  currentBalance,
+  sizingBalance,
   defaultRiskPercent,
   symbols,
   symbolSpecs,
 }: {
   currencies: string[];
   baseCurrency: string;
-  accountBalance: number | null;
+  startingBalance: number | null;
+  currentBalance: number | null;
+  sizingBalance: SizingBalance;
   defaultRiskPercent: number | null;
   symbols: string[];
   symbolSpecs: SymbolSpecs;
@@ -75,21 +81,60 @@ export default function SettingsForm({
             </select>
           </div>
           <div>
-            <label htmlFor="account_balance" className="spec-label mb-2 block">
-              Account balance
+            <label htmlFor="starting_balance" className="spec-label mb-2 block">
+              Original balance
             </label>
             <input
-              id="account_balance"
-              name="account_balance"
+              id="starting_balance"
+              name="starting_balance"
               type="number"
               inputMode="decimal"
               min="0"
               step="any"
               required
-              defaultValue={accountBalance ?? ""}
-              placeholder="10000"
+              defaultValue={startingBalance ?? ""}
+              placeholder="100000"
               className="field"
             />
+          </div>
+          <div>
+            <label htmlFor="current_balance" className="spec-label mb-2 block">
+              Current balance
+            </label>
+            <input
+              id="current_balance"
+              name="current_balance"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              required
+              defaultValue={currentBalance ?? ""}
+              placeholder="98000"
+              className="field"
+            />
+            <p className="mt-2 text-xs leading-relaxed text-dim">
+              What your account is worth right now. Saving re-anchors it, so
+              trades logged from here adjust it automatically.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="sizing_balance" className="spec-label mb-2 block">
+              Size positions from
+            </label>
+            <select
+              id="sizing_balance"
+              name="sizing_balance"
+              required
+              defaultValue={sizingBalance}
+              className="field field-select"
+            >
+              {SIZING_BALANCE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label
